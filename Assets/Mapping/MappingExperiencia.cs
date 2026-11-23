@@ -32,6 +32,17 @@ public class MappingExperiencia : MonoBehaviour
     [Header("Final (se muestra durante la secuencia final)")]
     public List<ContenidoSuperficie> contenidoFinal = new List<ContenidoSuperficie>();
 
+    [Header("Aparicion")]
+    [Tooltip("Si esta activo, las imagenes fijas aparecen recien al abrir la caja. Si no, desde que termina la calibracion")]
+    public bool fijasAlAbrirCaja = false;
+    public AudioSource audioSource;
+    public AudioClip sonidoAparicion;
+
+    [Header("Error")]
+    public Color colorError = new Color(1f, 0.15f, 0.15f, 1f);
+    public float duracionError = 1f;
+    public int destellosError = 3;
+
     [Header("Calibracion")]
     public KeyCode teclaCalibracion = KeyCode.F3;
 
@@ -39,6 +50,7 @@ public class MappingExperiencia : MonoBehaviour
     public bool modoDebug = true;
     public KeyCode teclaDebugSiguiente = KeyCode.F5;
     public KeyCode teclaDebugReiniciar = KeyCode.F6;
+    public KeyCode teclaDebugError = KeyCode.F7;
 
     readonly Dictionary<string, Texture> estado = new Dictionary<string, Texture>();
     readonly Dictionary<string, VideoPlayer> reproductores = new Dictionary<string, VideoPlayer>();
@@ -50,6 +62,7 @@ public class MappingExperiencia : MonoBehaviour
     bool experienciaIniciada = false;
     int pasoDebug = 0;
     GUIStyle estiloDebug;
+    readonly Dictionary<string, Coroutine> destellos = new Dictionary<string, Coroutine>();
 
     void Awake()
     {
@@ -70,6 +83,8 @@ public class MappingExperiencia : MonoBehaviour
             experiencia.alProyectar.AddListener(Proyectar);
             experiencia.alIniciarFinal.AddListener(IniciarFinal);
             experiencia.alReiniciar.AddListener(Reiniciar);
+            experiencia.alAbrirCaja.AddListener(AlAbrirCaja);
+            experiencia.alError.AddListener(MostrarError);
         }
     }
 
@@ -80,6 +95,8 @@ public class MappingExperiencia : MonoBehaviour
             experiencia.alProyectar.RemoveListener(Proyectar);
             experiencia.alIniciarFinal.RemoveListener(IniciarFinal);
             experiencia.alReiniciar.RemoveListener(Reiniciar);
+            experiencia.alAbrirCaja.RemoveListener(AlAbrirCaja);
+            experiencia.alError.RemoveListener(MostrarError);
         }
     }
 
@@ -136,6 +153,12 @@ public class MappingExperiencia : MonoBehaviour
         {
             Reiniciar();
         }
+
+        if (Input.GetKeyDown(teclaDebugError))
+        {
+            int faseDebug = pasoDebug <= fase1.Count ? 1 : 2;
+            MostrarError(faseDebug, 0);
+        }
     }
 
     void TerminarCalibracion()
@@ -150,6 +173,11 @@ public class MappingExperiencia : MonoBehaviour
         else
         {
             EstadoInicial();
+
+            if (!fijasAlAbrirCaja)
+            {
+                SonidoAparicion();
+            }
         }
 
         if (servidor != null && !servidor.enabled)
@@ -160,8 +188,24 @@ public class MappingExperiencia : MonoBehaviour
         Debug.Log("Mapping: calibracion terminada, proyeccion activa.");
     }
 
+    void DetenerDestellos()
+    {
+        foreach (KeyValuePair<string, Coroutine> par in destellos)
+        {
+            if (par.Value != null)
+            {
+                StopCoroutine(par.Value);
+            }
+
+            editor.TenirSuperficie(par.Key, Color.white);
+        }
+
+        destellos.Clear();
+    }
+
     void EntrarCalibracion()
     {
+        DetenerDestellos();
         calibrando = true;
         editor.EstablecerEdicion(true);
 
@@ -213,8 +257,113 @@ public class MappingExperiencia : MonoBehaviour
         Debug.Log("Mapping: reiniciado al estado inicial.");
     }
 
+    public void AlAbrirCaja()
+    {
+        if (!listo || !fijasAlAbrirCaja)
+        {
+            return;
+        }
+
+        experienciaIniciada = true;
+
+        foreach (ContenidoSuperficie contenido in fijas)
+        {
+            Aplicar(contenido);
+        }
+
+        SonidoAparicion();
+        Debug.Log("Mapping: aparecen las imagenes fijas.");
+    }
+
+    void SonidoAparicion()
+    {
+        if (sonidoAparicion == null)
+        {
+            return;
+        }
+
+        if (audioSource == null)
+        {
+            audioSource = gameObject.AddComponent<AudioSource>();
+            audioSource.playOnAwake = false;
+        }
+
+        audioSource.PlayOneShot(sonidoAparicion);
+    }
+
+    public void MostrarError(int fase, int cuadro)
+    {
+        if (!listo || calibrando)
+        {
+            return;
+        }
+
+        List<ContenidoSuperficie> lista = fase == 1 ? fase1 : fase2;
+
+        if (cuadro < 0 || cuadro >= lista.Count || lista[cuadro] == null || string.IsNullOrWhiteSpace(lista[cuadro].nombreSuperficie))
+        {
+            Debug.LogWarning("Mapping: no se sabe que superficie marcar en rojo (fase " + fase + ", cuadro " + cuadro + ").");
+            return;
+        }
+
+        string nombre = lista[cuadro].nombreSuperficie;
+        Coroutine anterior;
+
+        if (destellos.TryGetValue(nombre, out anterior) && anterior != null)
+        {
+            StopCoroutine(anterior);
+        }
+
+        destellos[nombre] = StartCoroutine(DestelloError(nombre));
+    }
+
+    IEnumerator DestelloError(string nombre)
+    {
+        int cantidad = Mathf.Max(1, destellosError);
+        float medio = duracionError / (cantidad * 2f);
+
+        for (int i = 0; i < cantidad; i++)
+        {
+            Texture actual;
+
+            if (!estado.TryGetValue(nombre, out actual) || actual == null || actual == vacio)
+            {
+                actual = Texture2D.whiteTexture;
+            }
+
+            editor.CambiarContenido(nombre, actual);
+            editor.TenirSuperficie(nombre, colorError);
+            yield return new WaitForSeconds(medio);
+
+            RestaurarSuperficie(nombre);
+            yield return new WaitForSeconds(medio);
+        }
+
+        RestaurarSuperficie(nombre);
+        destellos.Remove(nombre);
+    }
+
+    void RestaurarSuperficie(string nombre)
+    {
+        editor.TenirSuperficie(nombre, Color.white);
+        Texture actual;
+
+        if (!estado.TryGetValue(nombre, out actual) || actual == null)
+        {
+            actual = vacio;
+        }
+
+        editor.CambiarContenido(nombre, actual);
+    }
+
     void DebugSiguiente()
     {
+        if (fijasAlAbrirCaja && !experienciaIniciada)
+        {
+            AlAbrirCaja();
+            return;
+        }
+
         int totalFases = fase1.Count + fase2.Count;
 
         if (pasoDebug < fase1.Count)
@@ -245,11 +394,17 @@ public class MappingExperiencia : MonoBehaviour
             par.Value.Stop();
         }
 
+        DetenerDestellos();
         estado.Clear();
 
         foreach (string nombre in editor.ObtenerNombresSuperficies())
         {
             Asignar(nombre, vacio);
+        }
+
+        if (fijasAlAbrirCaja)
+        {
+            return;
         }
 
         foreach (ContenidoSuperficie contenido in fijas)
@@ -393,7 +548,7 @@ public class MappingExperiencia : MonoBehaviour
         else
         {
             int total = fase1.Count + fase2.Count + 1;
-            texto = "MAPPING DEBUG | paso " + Mathf.Min(pasoDebug, total) + " de " + total + " | " + teclaDebugSiguiente + ": siguiente | " + teclaDebugReiniciar + ": reiniciar | " + teclaCalibracion + ": calibrar";
+            texto = "MAPPING DEBUG | paso " + Mathf.Min(pasoDebug, total) + " de " + total + " | " + teclaDebugSiguiente + ": siguiente | " + teclaDebugReiniciar + ": reiniciar | " + teclaDebugError + ": error | " + teclaCalibracion + ": calibrar";
         }
 
         GUI.Label(new Rect(12, Screen.height - 34, Screen.width - 24, 28), texto, estiloDebug);

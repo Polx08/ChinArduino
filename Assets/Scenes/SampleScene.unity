@@ -884,10 +884,17 @@ MonoBehaviour:
   - nombreSuperficie: CHINFINAL
     imagen: {fileID: 2800000, guid: 7fbb650c0fb86b744ab94b7d6ec9d9ad, type: 3}
     video: {fileID: 0}
+  fijasAlAbrirCaja: 0
+  audioSource: {fileID: 0}
+  sonidoAparicion: {fileID: 0}
+  colorError: {r: 1, g: 0.15, b: 0.15, a: 1}
+  duracionError: 1
+  destellosError: 3
   teclaCalibracion: 284
   modoDebug: 0
   teclaDebugSiguiente: 286
   teclaDebugReiniciar: 287
+  teclaDebugError: 288
 --- !u!114 &681276394
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1443,6 +1450,24 @@ MonoBehaviour:
   alReiniciar:
     m_PersistentCalls:
       m_Calls: []
+  alAbrirCaja:
+    m_PersistentCalls:
+      m_Calls: []
+  alError:
+    m_PersistentCalls:
+      m_Calls: []
+  efectosSource: {fileID: 0}
+  ambienteSource: {fileID: 0}
+  sonidoAmbiente: {fileID: 0}
+  volumenAmbiente: 0.6
+  segundosFundidoAmbiente: 1.5
+  sonidoAbrirCaja: {fileID: 0}
+  sonidoCambioFase: {fileID: 0}
+  sonidoFaseCompleta: {fileID: 0}
+  sonidoError: {fileID: 0}
+  colorError: {r: 1, g: 0, b: 0, a: 1}
+  duracionErrorSegundos: 1
+  teclaDebugError: 114
 --- !u!4 &1640068815
 Transform:
   m_ObjectHideFlags: 0
@@ -1502,7 +1527,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 761bf9daadadfb748934a7559b73846d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  portName: COM16
+  portName: COM3
   baudRate: 9600
   forzarModoTeclado: 0
 --- !u!1660057539 &9223372036854775807

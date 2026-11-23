@@ -44,6 +44,29 @@ public class ExperienciaController : MonoBehaviour
     public UnityEvent alIniciarFinal;
     [Tooltip("Se llama al reiniciar la experiencia")]
     public UnityEvent alReiniciar;
+    [Tooltip("Se llama cuando se abre la caja")]
+    public UnityEvent alAbrirCaja;
+    [Tooltip("Se llama cuando el jugador suelta una foto en un cuadro equivocado, con (fase, indice del cuadro)")]
+    public UnityEvent<int, int> alError;
+
+    [Header("Sonidos")]
+    [Tooltip("Fuente para efectos cortos. Si queda vacia se usa Audio Source")]
+    public AudioSource efectosSource;
+    [Tooltip("Fuente del sonido ambiente. Si queda vacia se crea sola")]
+    public AudioSource ambienteSource;
+    public AudioClip sonidoAmbiente;
+    [Range(0f, 1f)] public float volumenAmbiente = 0.6f;
+    public float segundosFundidoAmbiente = 1.5f;
+    public AudioClip sonidoAbrirCaja;
+    public AudioClip sonidoCambioFase;
+    public AudioClip sonidoFaseCompleta;
+    public AudioClip sonidoError;
+
+    [Header("Error")]
+    public Color colorError = Color.red;
+    public float duracionErrorSegundos = 1f;
+    [Tooltip("Simula un error en la fase actual sin telefono")]
+    public KeyCode teclaDebugError = KeyCode.R;
 
     Estado estado = Estado.EsperandoCaja;
     bool reproduciendo = false;
@@ -88,6 +111,66 @@ public class ExperienciaController : MonoBehaviour
         }
     }
 
+    void Start()
+    {
+        if (ambienteSource == null && sonidoAmbiente != null)
+        {
+            ambienteSource = gameObject.AddComponent<AudioSource>();
+            ambienteSource.playOnAwake = false;
+        }
+
+        IniciarAmbiente();
+    }
+
+    void IniciarAmbiente()
+    {
+        if (ambienteSource == null || sonidoAmbiente == null)
+        {
+            return;
+        }
+
+        ambienteSource.clip = sonidoAmbiente;
+        ambienteSource.loop = true;
+        ambienteSource.volume = volumenAmbiente;
+        ambienteSource.Play();
+    }
+
+    IEnumerator FundirAmbiente()
+    {
+        if (ambienteSource == null || !ambienteSource.isPlaying)
+        {
+            yield break;
+        }
+
+        float inicio = ambienteSource.volume;
+        float tiempo = 0f;
+
+        while (tiempo < segundosFundidoAmbiente)
+        {
+            tiempo += Time.deltaTime;
+            ambienteSource.volume = Mathf.Lerp(inicio, 0f, tiempo / Mathf.Max(0.01f, segundosFundidoAmbiente));
+            yield return null;
+        }
+
+        ambienteSource.Stop();
+        ambienteSource.volume = volumenAmbiente;
+    }
+
+    void Efecto(AudioClip clip)
+    {
+        if (clip == null)
+        {
+            return;
+        }
+
+        AudioSource fuente = efectosSource != null ? efectosSource : audioSource;
+
+        if (fuente != null)
+        {
+            fuente.PlayOneShot(clip);
+        }
+    }
+
     void ApagarLeds()
     {
         serial.EnviarComando("LED:OFF");
@@ -95,6 +178,20 @@ public class ExperienciaController : MonoBehaviour
 
     void Update()
     {
+        if (Input.GetKeyDown(teclaDebugError))
+        {
+            int faseDebug = estado == Estado.Fase1 ? 1 : (estado == Estado.Fase2 ? 2 : 0);
+
+            if (faseDebug == 0)
+            {
+                Debug.Log("Debug error: solo funciona durante la fase 1 o la fase 2.");
+            }
+            else
+            {
+                ProcesarError(faseDebug, -1, 0);
+            }
+        }
+
         List<ObjetoAR> lista = ListaActiva();
 
         if (lista == null)
@@ -136,6 +233,9 @@ public class ExperienciaController : MonoBehaviour
         }
 
         estado = Estado.Intro;
+        StartCoroutine(FundirAmbiente());
+        Efecto(sonidoAbrirCaja);
+        alAbrirCaja?.Invoke();
         Enviar("CAJA_ABIERTA");
         StartCoroutine(IntroYComenzar());
     }
@@ -158,6 +258,8 @@ public class ExperienciaController : MonoBehaviour
         {
             Debug.LogWarning("La fase " + fase + " no tiene objetos configurados, nunca se va a completar.");
         }
+
+        Efecto(sonidoCambioFase);
 
         Enviar("FASE:" + fase + ":" + lista.Count);
     }
@@ -205,6 +307,18 @@ public class ExperienciaController : MonoBehaviour
             return;
         }
 
+        if (mensaje.StartsWith("ERROR:"))
+        {
+            string[] trozos = mensaje.Split(':');
+
+            if (trozos.Length == 4 && int.TryParse(trozos[1], out int faseError) && int.TryParse(trozos[2], out int intento) && int.TryParse(trozos[3], out int cuadro))
+            {
+                ProcesarError(faseError, intento, cuadro);
+            }
+
+            return;
+        }
+
         if (!mensaje.StartsWith("OBJETO:"))
         {
             return;
@@ -216,6 +330,28 @@ public class ExperienciaController : MonoBehaviour
         {
             ProcesarObjeto(fase, indice);
         }
+    }
+
+    void ProcesarError(int fase, int intento, int cuadro)
+    {
+        int faseEsperada = estado == Estado.Fase1 ? 1 : (estado == Estado.Fase2 ? 2 : 0);
+
+        if (faseEsperada == 0 || fase != faseEsperada)
+        {
+            Debug.LogWarning("Error ignorado (fase " + fase + "): ahora no se esperan objetos de esa fase.");
+            return;
+        }
+
+        Debug.Log("Fase " + fase + ": foto " + intento + " soltada en el cuadro equivocado (" + cuadro + ").");
+
+        if (serial != null)
+        {
+            int duracionMs = Mathf.RoundToInt(duracionErrorSegundos * 1000f);
+            serial.EnviarComando("ERROR:" + ColorUtility.ToHtmlStringRGB(colorError) + ":" + duracionMs);
+        }
+
+        Efecto(sonidoError);
+        alError?.Invoke(fase, cuadro);
     }
 
     void Reiniciar()
@@ -235,6 +371,18 @@ public class ExperienciaController : MonoBehaviour
         {
             musicaSource.Stop();
         }
+
+        if (efectosSource != null)
+        {
+            efectosSource.Stop();
+        }
+
+        if (ambienteSource != null)
+        {
+            ambienteSource.volume = volumenAmbiente;
+        }
+
+        IniciarAmbiente();
 
         if (serial != null)
         {
@@ -279,6 +427,7 @@ public class ExperienciaController : MonoBehaviour
 
         if (colocados.Count >= lista.Count)
         {
+            Efecto(sonidoFaseCompleta);
             estado = fase == 1 ? Estado.EntreFases : Estado.Final;
             Enviar("FASE_FIN:" + fase);
             cola.Enqueue(fase == 1 ? CerrarFase1() : SecuenciaFinal());

@@ -115,6 +115,17 @@ public class MultiSurfaceMappingController : MonoBehaviour
         ActualizarAspecto();
     }
 
+    public bool TenirSuperficie(string nombre, Color tinte)
+    {
+        foreach (var s in superficies)
+        {
+            if (s.datos.nombre != nombre) continue;
+            s.dibujo.color = tinte;
+            return true;
+        }
+        return false;
+    }
+
     public List<string> ObtenerNombresSuperficies()
     {
         var nombres = new List<string>();
