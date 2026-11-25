@@ -16,6 +16,8 @@ public class ProximityAudioTrigger : MonoBehaviour
     public float distanciaUmbralCm = 100f;
     public AudioSource audioSource;
     public AudioClip clip;
+    [Tooltip("Si esta desactivado, el clip lo reproduce ExperienciaController despues del sonido de la caja")]
+    public bool reproducirClipAlAbrir = false;
 
     [Header("Anillo LED WS2812")]
     public int cantidadLedsAnillo = 16;
@@ -150,7 +152,7 @@ public class ProximityAudioTrigger : MonoBehaviour
     {
         yaReproducido = true;
 
-        if (audioSource != null && clip != null)
+        if (reproducirClipAlAbrir && audioSource != null && clip != null)
         {
             audioSource.PlayOneShot(clip);
         }

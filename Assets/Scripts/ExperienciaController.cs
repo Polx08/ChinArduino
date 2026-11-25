@@ -5,18 +5,22 @@ using System.Collections;
 using System.Collections.Generic;
 
 [Serializable]
-public class ObjetoAR
+public class FotoExperiencia
 {
-    public string nombre;
+    public string nombre = "Foto";
+    [Tooltip("Audio que suena al completar la foto con su objeto")]
     public AudioClip audio;
+    [Tooltip("LEDs que se encienden al colocar la foto")]
     public List<int> ledsIndices = new List<int>();
     public Color colorLeds = Color.white;
-    public KeyCode teclaDebug = KeyCode.None;
+
+    [NonSerialized] public bool colocada;
+    [NonSerialized] public bool completa;
 }
 
 public class ExperienciaController : MonoBehaviour
 {
-    enum Estado { EsperandoCaja, Intro, Fase1, EntreFases, Fase2, Final, Terminado }
+    enum Estado { EsperandoCaja, Intro, Jugando, Final, Terminado }
 
     [Header("Referencias")]
     public PhoneConnectionServer servidor;
@@ -25,29 +29,35 @@ public class ExperienciaController : MonoBehaviour
     public AudioSource audioSource;
     public AudioSource musicaSource;
 
-    [Header("Fase 1")]
-    public List<ObjetoAR> fase1 = new List<ObjetoAR>();
-    public AudioClip audioFinalFase1;
+    [Header("Fotos (mismo orden que el AR y el mapping)")]
+    public List<FotoExperiencia> fotos = new List<FotoExperiencia>();
 
-    [Header("Fase 2")]
-    public List<ObjetoAR> fase2 = new List<ObjetoAR>();
+    [Header("Inicio")]
+    [Tooltip("Instrucciones que suenan despues del sonido de la caja. Si queda vacio se usa el Clip del cofre")]
+    public AudioClip audioExplicacion;
+    [Tooltip("Pausa entre el sonido de la caja y la explicacion")]
+    public float pausaAntesExplicacion = 0.3f;
 
     [Header("Final")]
     public AudioClip audioFinal;
+    [Tooltip("Pausa entre el audio final y la musica")]
+    public float pausaAntesMusica = 0.3f;
     public AudioClip musicaFinal;
     public Color colorAnimacionFinal = Color.white;
 
-    [Header("Mapping")]
-    [Tooltip("Se llama al colocar un objeto con (fase, indice). Conecta aqui tu script de mapping")]
-    public UnityEvent<int, int> alProyectar;
+    [Header("Eventos para el mapping")]
+    [Tooltip("Se llama al colocar una foto en su cuadro, con el indice de la foto")]
+    public UnityEvent<int> alColocarFoto;
+    [Tooltip("Se llama al poner el objeto correcto, con el indice de la foto")]
+    public UnityEvent<int> alCompletarFoto;
     [Tooltip("Se llama al empezar la secuencia final")]
     public UnityEvent alIniciarFinal;
     [Tooltip("Se llama al reiniciar la experiencia")]
     public UnityEvent alReiniciar;
     [Tooltip("Se llama cuando se abre la caja")]
     public UnityEvent alAbrirCaja;
-    [Tooltip("Se llama cuando el jugador suelta una foto en un cuadro equivocado, con (fase, indice del cuadro)")]
-    public UnityEvent<int, int> alError;
+    [Tooltip("Se llama cuando el jugador se equivoca, con el indice del cuadro")]
+    public UnityEvent<int> alError;
 
     [Header("Sonidos")]
     [Tooltip("Fuente para efectos cortos. Si queda vacia se usa Audio Source")]
@@ -58,19 +68,24 @@ public class ExperienciaController : MonoBehaviour
     [Range(0f, 1f)] public float volumenAmbiente = 0.6f;
     public float segundosFundidoAmbiente = 1.5f;
     public AudioClip sonidoAbrirCaja;
-    public AudioClip sonidoCambioFase;
-    public AudioClip sonidoFaseCompleta;
+    [Tooltip("Suena al completar cada foto con su objeto, antes de su audio")]
+    public AudioClip sonidoRecuerdoCompleto;
     public AudioClip sonidoError;
 
-    [Header("Error")]
+    [Header("Animaciones del anillo")]
+    public Color colorCorrecto = Color.green;
+    public float duracionCorrectoSegundos = 1f;
     public Color colorError = Color.red;
     public float duracionErrorSegundos = 1f;
-    [Tooltip("Simula un error en la fase actual sin telefono")]
+
+    [Header("Debug sin telefono")]
+    [Tooltip("Coloca la siguiente foto o le pone su objeto")]
+    public KeyCode teclaDebugPaso = KeyCode.O;
+    [Tooltip("Simula un error")]
     public KeyCode teclaDebugError = KeyCode.R;
 
     Estado estado = Estado.EsperandoCaja;
     bool reproduciendo = false;
-    HashSet<int> colocados = new HashSet<int>();
     Queue<IEnumerator> cola = new Queue<IEnumerator>();
 
     void OnEnable()
@@ -111,12 +126,48 @@ public class ExperienciaController : MonoBehaviour
         }
     }
 
+    AudioSource CrearFuente()
+    {
+        AudioSource fuente = gameObject.AddComponent<AudioSource>();
+        fuente.playOnAwake = false;
+        return fuente;
+    }
+
     void Start()
     {
-        if (ambienteSource == null && sonidoAmbiente != null)
+        if (audioSource == null)
         {
-            ambienteSource = gameObject.AddComponent<AudioSource>();
-            ambienteSource.playOnAwake = false;
+            audioSource = CrearFuente();
+        }
+
+        if (musicaSource == null)
+        {
+            musicaSource = CrearFuente();
+        }
+
+        if (efectosSource == null || efectosSource == audioSource || efectosSource == musicaSource)
+        {
+            efectosSource = CrearFuente();
+        }
+
+        if (ambienteSource == null || ambienteSource == audioSource || ambienteSource == musicaSource || ambienteSource == efectosSource)
+        {
+            if (ambienteSource != null)
+            {
+                Debug.LogWarning("ExperienciaController: Ambiente Source comparte AudioSource con otro audio. Se crea uno propio para que no se corten.");
+            }
+
+            ambienteSource = CrearFuente();
+        }
+
+        if (cofre != null && cofre.audioSource != null && cofre.reproducirClipAlAbrir)
+        {
+            Debug.LogWarning("ExperienciaController: el cofre tiene activado Reproducir Clip Al Abrir y la explicacion va a sonar dos veces. Desactivalo.");
+        }
+
+        if (fotos.Count == 0)
+        {
+            Debug.LogWarning("ExperienciaController: no hay fotos configuradas, la experiencia nunca se va a completar.");
         }
 
         IniciarAmbiente();
@@ -178,51 +229,43 @@ public class ExperienciaController : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(teclaDebugError))
+        if (estado != Estado.Jugando)
         {
-            int faseDebug = estado == Estado.Fase1 ? 1 : (estado == Estado.Fase2 ? 2 : 0);
+            if (Input.GetKeyDown(teclaDebugPaso) || Input.GetKeyDown(teclaDebugError))
+            {
+                Debug.Log("Debug: las teclas de fotos solo funcionan despues de abrir la caja y terminar la explicacion.");
+            }
 
-            if (faseDebug == 0)
-            {
-                Debug.Log("Debug error: solo funciona durante la fase 1 o la fase 2.");
-            }
-            else
-            {
-                ProcesarError(faseDebug, -1, 0);
-            }
+            return;
         }
 
-        List<ObjetoAR> lista = ListaActiva();
+        if (Input.GetKeyDown(teclaDebugError))
+        {
+            ProcesarError(-1, 0);
+        }
 
-        if (lista == null)
+        if (!Input.GetKeyDown(teclaDebugPaso))
         {
             return;
         }
 
-        int fase = estado == Estado.Fase1 ? 1 : 2;
-
-        for (int i = 0; i < lista.Count; i++)
+        for (int i = 0; i < fotos.Count; i++)
         {
-            if (lista[i].teclaDebug != KeyCode.None && Input.GetKeyDown(lista[i].teclaDebug))
+            if (fotos[i].colocada && !fotos[i].completa)
             {
-                ProcesarObjeto(fase, i);
+                CompletarFoto(i);
+                return;
             }
         }
-    }
 
-    List<ObjetoAR> ListaActiva()
-    {
-        if (estado == Estado.Fase1)
+        for (int i = 0; i < fotos.Count; i++)
         {
-            return fase1;
+            if (!fotos[i].colocada)
+            {
+                ColocarFoto(i);
+                return;
+            }
         }
-
-        if (estado == Estado.Fase2)
-        {
-            return fase2;
-        }
-
-        return null;
     }
 
     void IniciarExperiencia()
@@ -242,26 +285,35 @@ public class ExperienciaController : MonoBehaviour
 
     IEnumerator IntroYComenzar()
     {
-        float duracion = (cofre != null && cofre.clip != null) ? cofre.clip.length : 0f;
-        yield return new WaitForSeconds(duracion);
-        ComenzarFase(1);
-    }
-
-    void ComenzarFase(int fase)
-    {
-        colocados.Clear();
-        estado = fase == 1 ? Estado.Fase1 : Estado.Fase2;
-
-        List<ObjetoAR> lista = fase == 1 ? fase1 : fase2;
-
-        if (lista.Count == 0)
+        if (sonidoAbrirCaja != null)
         {
-            Debug.LogWarning("La fase " + fase + " no tiene objetos configurados, nunca se va a completar.");
+            yield return new WaitForSeconds(sonidoAbrirCaja.length);
         }
 
-        Efecto(sonidoCambioFase);
+        AudioClip explicacion = audioExplicacion != null ? audioExplicacion : (cofre != null ? cofre.clip : null);
 
-        Enviar("FASE:" + fase + ":" + lista.Count);
+        if (explicacion != null)
+        {
+            yield return new WaitForSeconds(pausaAntesExplicacion);
+            Debug.Log("Reproduciendo la explicacion (" + explicacion.length.ToString("0.0") + " s).");
+            audioSource.clip = explicacion;
+            audioSource.loop = false;
+            audioSource.Play();
+            yield return new WaitForSeconds(explicacion.length);
+        }
+        else
+        {
+            Debug.LogWarning("ExperienciaController: no hay audio de explicacion asignado.");
+        }
+
+        Comenzar();
+    }
+
+    void Comenzar()
+    {
+        estado = Estado.Jugando;
+        Debug.Log("Empiezan las fotos (" + fotos.Count + ").");
+        Enviar("FASE:1:" + fotos.Count);
     }
 
     void EnviarEstado()
@@ -271,17 +323,11 @@ public class ExperienciaController : MonoBehaviour
             case Estado.Intro:
                 Enviar("CAJA_ABIERTA");
                 break;
-            case Estado.Fase1:
-                Enviar("FASE:1:" + fase1.Count);
-                break;
-            case Estado.EntreFases:
-                Enviar("FASE_FIN:1");
-                break;
-            case Estado.Fase2:
-                Enviar("FASE:2:" + fase2.Count);
+            case Estado.Jugando:
+                Enviar("FASE:1:" + fotos.Count);
                 break;
             case Estado.Final:
-                Enviar("FASE_FIN:2");
+                Enviar("FASE_FIN:1");
                 break;
             case Estado.Terminado:
                 Enviar("FIN");
@@ -307,42 +353,162 @@ public class ExperienciaController : MonoBehaviour
             return;
         }
 
-        if (mensaje.StartsWith("ERROR:"))
-        {
-            string[] trozos = mensaje.Split(':');
+        string[] partes = mensaje.Split(':');
 
-            if (trozos.Length == 4 && int.TryParse(trozos[1], out int faseError) && int.TryParse(trozos[2], out int intento) && int.TryParse(trozos[3], out int cuadro))
+        if (mensaje.StartsWith("FOTO:"))
+        {
+            if (partes.Length == 2 && int.TryParse(partes[1], out int indiceFoto))
             {
-                ProcesarError(faseError, intento, cuadro);
+                ColocarFoto(indiceFoto);
             }
 
             return;
         }
 
-        if (!mensaje.StartsWith("OBJETO:"))
+        if (mensaje.StartsWith("OBJETO:"))
         {
+            if (partes.Length == 2 && int.TryParse(partes[1], out int indiceObjeto))
+            {
+                CompletarFoto(indiceObjeto);
+            }
+
             return;
         }
 
-        string[] partes = mensaje.Split(':');
-
-        if (partes.Length == 3 && int.TryParse(partes[1], out int fase) && int.TryParse(partes[2], out int indice))
+        if (mensaje.StartsWith("ERROR:"))
         {
-            ProcesarObjeto(fase, indice);
+            if (partes.Length == 3 && int.TryParse(partes[1], out int intento) && int.TryParse(partes[2], out int cuadro))
+            {
+                ProcesarError(intento, cuadro);
+            }
+
+            return;
         }
     }
 
-    void ProcesarError(int fase, int intento, int cuadro)
+    bool IndiceValido(int indice, string tipo)
     {
-        int faseEsperada = estado == Estado.Fase1 ? 1 : (estado == Estado.Fase2 ? 2 : 0);
-
-        if (faseEsperada == 0 || fase != faseEsperada)
+        if (estado != Estado.Jugando)
         {
-            Debug.LogWarning("Error ignorado (fase " + fase + "): ahora no se esperan objetos de esa fase.");
+            Debug.LogWarning(tipo + " " + indice + " ignorado: ahora no se esperan fotos.");
+            return false;
+        }
+
+        if (indice < 0 || indice >= fotos.Count)
+        {
+            Debug.LogWarning(tipo + " fuera de rango: " + indice + " (la lista tiene " + fotos.Count + ").");
+            return false;
+        }
+
+        return true;
+    }
+
+    void ColocarFoto(int indice)
+    {
+        if (!IndiceValido(indice, "Foto"))
+        {
             return;
         }
 
-        Debug.Log("Fase " + fase + ": foto " + intento + " soltada en el cuadro equivocado (" + cuadro + ").");
+        FotoExperiencia foto = fotos[indice];
+
+        if (foto.colocada)
+        {
+            return;
+        }
+
+        foto.colocada = true;
+        Debug.Log("Foto " + indice + " (" + foto.nombre + ") colocada. Falta su objeto.");
+
+        if (foto.ledsIndices.Count > 0 && serial != null)
+        {
+            string indicesStr = string.Join(",", foto.ledsIndices);
+            serial.EnviarComando("LED:" + indicesStr + ":" + ColorUtility.ToHtmlStringRGB(foto.colorLeds));
+        }
+
+        alColocarFoto?.Invoke(indice);
+    }
+
+    void CompletarFoto(int indice)
+    {
+        if (!IndiceValido(indice, "Objeto"))
+        {
+            return;
+        }
+
+        FotoExperiencia foto = fotos[indice];
+
+        if (foto.completa)
+        {
+            return;
+        }
+
+        if (!foto.colocada)
+        {
+            ColocarFoto(indice);
+        }
+
+        foto.completa = true;
+        LogProgreso();
+        cola.Enqueue(ReproducirFoto(indice, foto));
+
+        if (TodasCompletas())
+        {
+            estado = Estado.Final;
+            Enviar("FASE_FIN:1");
+            cola.Enqueue(SecuenciaFinal());
+        }
+
+        if (!reproduciendo)
+        {
+            StartCoroutine(ProcesarCola());
+        }
+    }
+
+    bool TodasCompletas()
+    {
+        foreach (FotoExperiencia foto in fotos)
+        {
+            if (!foto.completa)
+            {
+                return false;
+            }
+        }
+
+        return fotos.Count > 0;
+    }
+
+    void LogProgreso()
+    {
+        List<string> pendientes = new List<string>();
+
+        for (int i = 0; i < fotos.Count; i++)
+        {
+            if (!fotos[i].completa)
+            {
+                pendientes.Add(string.IsNullOrEmpty(fotos[i].nombre) ? "foto " + i : fotos[i].nombre);
+            }
+        }
+
+        if (pendientes.Count == 0)
+        {
+            Debug.Log("Todas las fotos completas.");
+        }
+        else
+        {
+            Debug.Log("Faltan (" + pendientes.Count + "): " + string.Join(", ", pendientes));
+        }
+    }
+
+    void ProcesarError(int intento, int cuadro)
+    {
+        if (estado != Estado.Jugando)
+        {
+            Debug.LogWarning("Error ignorado: ahora no se esperan fotos.");
+            return;
+        }
+
+        Debug.Log("Error: pieza " + intento + " soltada en el cuadro equivocado (" + cuadro + ").");
 
         if (serial != null)
         {
@@ -351,16 +517,21 @@ public class ExperienciaController : MonoBehaviour
         }
 
         Efecto(sonidoError);
-        alError?.Invoke(fase, cuadro);
+        alError?.Invoke(cuadro);
     }
 
     void Reiniciar()
     {
         StopAllCoroutines();
         cola.Clear();
-        colocados.Clear();
         reproduciendo = false;
         estado = Estado.EsperandoCaja;
+
+        foreach (FotoExperiencia foto in fotos)
+        {
+            foto.colocada = false;
+            foto.completa = false;
+        }
 
         if (audioSource != null)
         {
@@ -399,68 +570,6 @@ public class ExperienciaController : MonoBehaviour
         Enviar("REINICIO");
     }
 
-    void ProcesarObjeto(int fase, int indice)
-    {
-        int faseEsperada = estado == Estado.Fase1 ? 1 : (estado == Estado.Fase2 ? 2 : 0);
-
-        if (faseEsperada == 0 || fase != faseEsperada)
-        {
-            Debug.LogWarning("Objeto ignorado (fase " + fase + ", indice " + indice + "): ahora no se esperan objetos de esa fase.");
-            return;
-        }
-
-        List<ObjetoAR> lista = fase == 1 ? fase1 : fase2;
-
-        if (indice < 0 || indice >= lista.Count)
-        {
-            Debug.LogWarning("Objeto fuera de rango: fase " + fase + ", indice " + indice + " (la lista tiene " + lista.Count + ").");
-            return;
-        }
-
-        if (!colocados.Add(indice))
-        {
-            return;
-        }
-
-        LogProgreso(fase, lista);
-        cola.Enqueue(ReproducirObjeto(fase, indice, lista[indice]));
-
-        if (colocados.Count >= lista.Count)
-        {
-            Efecto(sonidoFaseCompleta);
-            estado = fase == 1 ? Estado.EntreFases : Estado.Final;
-            Enviar("FASE_FIN:" + fase);
-            cola.Enqueue(fase == 1 ? CerrarFase1() : SecuenciaFinal());
-        }
-
-        if (!reproduciendo)
-        {
-            StartCoroutine(ProcesarCola());
-        }
-    }
-
-    void LogProgreso(int fase, List<ObjetoAR> lista)
-    {
-        List<string> pendientes = new List<string>();
-
-        for (int i = 0; i < lista.Count; i++)
-        {
-            if (!colocados.Contains(i))
-            {
-                pendientes.Add(string.IsNullOrEmpty(lista[i].nombre) ? "objeto " + i : lista[i].nombre);
-            }
-        }
-
-        if (pendientes.Count == 0)
-        {
-            Debug.Log("Fase " + fase + ": todos los objetos colocados.");
-        }
-        else
-        {
-            Debug.Log("Fase " + fase + ", faltan (" + pendientes.Count + "): " + string.Join(", ", pendientes));
-        }
-    }
-
     IEnumerator ProcesarCola()
     {
         reproduciendo = true;
@@ -473,74 +582,62 @@ public class ExperienciaController : MonoBehaviour
         reproduciendo = false;
     }
 
-    IEnumerator ReproducirObjeto(int fase, int indice, ObjetoAR objeto)
+    IEnumerator ReproducirFoto(int indice, FotoExperiencia foto)
     {
-        alProyectar?.Invoke(fase, indice);
+        alCompletarFoto?.Invoke(indice);
 
-        if (objeto.ledsIndices.Count > 0 && serial != null)
+        if (serial != null)
         {
-            string indicesStr = string.Join(",", objeto.ledsIndices);
-            string colorHex = ColorUtility.ToHtmlStringRGB(objeto.colorLeds);
-            serial.EnviarComando("LED:" + indicesStr + ":" + colorHex);
+            int duracionMs = Mathf.RoundToInt(duracionCorrectoSegundos * 1000f);
+            serial.EnviarComando("CORRECTO:" + ColorUtility.ToHtmlStringRGB(colorCorrecto) + ":" + duracionMs);
         }
+
+        Efecto(sonidoRecuerdoCompleto);
 
         float duracion = 0f;
 
-        if (audioSource != null && objeto.audio != null)
+        if (audioSource != null && foto.audio != null)
         {
-            audioSource.clip = objeto.audio;
+            audioSource.clip = foto.audio;
             audioSource.Play();
-            duracion = objeto.audio.length;
+            duracion = foto.audio.length;
         }
 
         yield return new WaitForSeconds(duracion);
     }
 
-    IEnumerator CerrarFase1()
-    {
-        if (serial != null)
-        {
-            serial.EnviarComando("LED:OFF");
-        }
-
-        if (audioSource != null && audioFinalFase1 != null)
-        {
-            audioSource.clip = audioFinalFase1;
-            audioSource.Play();
-            yield return new WaitForSeconds(audioFinalFase1.length);
-        }
-
-        ComenzarFase(2);
-    }
-
     IEnumerator SecuenciaFinal()
     {
-        float duracionAudio = audioFinal != null ? audioFinal.length : 0f;
-        float duracionMusica = musicaFinal != null ? musicaFinal.length : 0f;
-        float duracionTotal = Mathf.Max(duracionAudio, duracionMusica);
-
         alIniciarFinal?.Invoke();
 
-        if (serial != null)
+        if (audioFinal != null)
+        {
+            Debug.Log("Reproduciendo el audio final (" + audioFinal.length.ToString("0.0") + " s).");
+            audioSource.clip = audioFinal;
+            audioSource.loop = false;
+            audioSource.Play();
+            yield return new WaitForSeconds(audioFinal.length);
+            yield return new WaitForSeconds(pausaAntesMusica);
+        }
+
+        float duracionMusica = musicaFinal != null ? musicaFinal.length : 0f;
+
+        if (serial != null && duracionMusica > 0f)
         {
             string colorHex = ColorUtility.ToHtmlStringRGB(colorAnimacionFinal);
-            int duracionMs = Mathf.RoundToInt(duracionTotal * 1000f);
+            int duracionMs = Mathf.RoundToInt(duracionMusica * 1000f);
             serial.EnviarComando("FINAL:" + colorHex + ":" + duracionMs);
         }
 
-        if (audioSource != null && audioFinal != null)
+        if (musicaFinal != null)
         {
-            audioSource.clip = audioFinal;
-            audioSource.Play();
-        }
-
-        if (musicaSource != null && musicaFinal != null)
-        {
+            Debug.Log("Reproduciendo la musica final (" + duracionMusica.ToString("0.0") + " s).");
             musicaSource.clip = musicaFinal;
+            musicaSource.loop = false;
             musicaSource.Play();
         }
 
-        yield return new WaitForSeconds(duracionTotal);
+        yield return new WaitForSeconds(duracionMusica);
 
         estado = Estado.Terminado;
         Enviar("FIN");

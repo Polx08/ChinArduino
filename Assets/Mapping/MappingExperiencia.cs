@@ -14,6 +14,19 @@ public class MappingExperiencia : MonoBehaviour
         public VideoClip video;
     }
 
+    [Serializable]
+    public class FotoMapping
+    {
+        public string nombre = "Foto";
+        public string nombreSuperficie = "Superficie_01";
+        [Tooltip("Se proyecta al colocar la foto")]
+        public Texture foto;
+        [Tooltip("Reemplaza a la foto al poner el objeto correcto")]
+        public Texture fotoActualizada;
+        [Tooltip("Opcional. Si se asigna, se usa en vez de la foto actualizada y se reproduce en loop")]
+        public VideoClip videoActualizado;
+    }
+
     [Header("Referencias")]
     public MultiSurfaceMappingController editor;
     public ExperienciaController experiencia;
@@ -23,11 +36,8 @@ public class MappingExperiencia : MonoBehaviour
     [Header("Siempre proyectadas desde el inicio")]
     public List<ContenidoSuperficie> fijas = new List<ContenidoSuperficie>();
 
-    [Header("Fase 1 (mismo orden que los objetos de ExperienciaController)")]
-    public List<ContenidoSuperficie> fase1 = new List<ContenidoSuperficie>();
-
-    [Header("Fase 2 (mismo orden que los objetos de ExperienciaController)")]
-    public List<ContenidoSuperficie> fase2 = new List<ContenidoSuperficie>();
+    [Header("Fotos (mismo orden que la lista de ExperienciaController y del AR)")]
+    public List<FotoMapping> fotos = new List<FotoMapping>();
 
     [Header("Final (se muestra durante la secuencia final)")]
     public List<ContenidoSuperficie> contenidoFinal = new List<ContenidoSuperficie>();
@@ -80,7 +90,8 @@ public class MappingExperiencia : MonoBehaviour
     {
         if (experiencia != null)
         {
-            experiencia.alProyectar.AddListener(Proyectar);
+            experiencia.alColocarFoto.AddListener(ColocarFoto);
+            experiencia.alCompletarFoto.AddListener(CompletarFoto);
             experiencia.alIniciarFinal.AddListener(IniciarFinal);
             experiencia.alReiniciar.AddListener(Reiniciar);
             experiencia.alAbrirCaja.AddListener(AlAbrirCaja);
@@ -92,7 +103,8 @@ public class MappingExperiencia : MonoBehaviour
     {
         if (experiencia != null)
         {
-            experiencia.alProyectar.RemoveListener(Proyectar);
+            experiencia.alColocarFoto.RemoveListener(ColocarFoto);
+            experiencia.alCompletarFoto.RemoveListener(CompletarFoto);
             experiencia.alIniciarFinal.RemoveListener(IniciarFinal);
             experiencia.alReiniciar.RemoveListener(Reiniciar);
             experiencia.alAbrirCaja.RemoveListener(AlAbrirCaja);
@@ -156,8 +168,7 @@ public class MappingExperiencia : MonoBehaviour
 
         if (Input.GetKeyDown(teclaDebugError))
         {
-            int faseDebug = pasoDebug <= fase1.Count ? 1 : 2;
-            MostrarError(faseDebug, 0);
+            MostrarError(0);
         }
     }
 
@@ -217,19 +228,50 @@ public class MappingExperiencia : MonoBehaviour
         Debug.Log("Mapping: modo calibracion.");
     }
 
-    public void Proyectar(int fase, int indice)
+    FotoMapping FotoEn(int indice)
     {
-        List<ContenidoSuperficie> lista = fase == 1 ? fase1 : fase2;
-
-        if (indice < 0 || indice >= lista.Count)
+        if (indice < 0 || indice >= fotos.Count || fotos[indice] == null)
         {
-            Debug.LogWarning("Mapping: no hay contenido para fase " + fase + ", indice " + indice + ".");
+            Debug.LogWarning("Mapping: no hay contenido para la foto " + indice + ".");
+            return null;
+        }
+
+        return fotos[indice];
+    }
+
+    public void ColocarFoto(int indice)
+    {
+        FotoMapping entrada = FotoEn(indice);
+
+        if (entrada == null)
+        {
             return;
         }
 
         experienciaIniciada = true;
-        Aplicar(lista[indice]);
-        Debug.Log("Mapping: fase " + fase + ", objeto " + indice + " en " + lista[indice].nombreSuperficie + ".");
+        ContenidoSuperficie contenido = new ContenidoSuperficie();
+        contenido.nombreSuperficie = entrada.nombreSuperficie;
+        contenido.imagen = entrada.foto;
+        Aplicar(contenido);
+        Debug.Log("Mapping: foto " + indice + " (" + entrada.nombre + ") en " + entrada.nombreSuperficie + ".");
+    }
+
+    public void CompletarFoto(int indice)
+    {
+        FotoMapping entrada = FotoEn(indice);
+
+        if (entrada == null)
+        {
+            return;
+        }
+
+        experienciaIniciada = true;
+        ContenidoSuperficie contenido = new ContenidoSuperficie();
+        contenido.nombreSuperficie = entrada.nombreSuperficie;
+        contenido.imagen = entrada.fotoActualizada != null ? entrada.fotoActualizada : entrada.foto;
+        contenido.video = entrada.videoActualizado;
+        Aplicar(contenido);
+        Debug.Log("Mapping: foto " + indice + " (" + entrada.nombre + ") actualizada.");
     }
 
     public void IniciarFinal()
@@ -291,22 +333,20 @@ public class MappingExperiencia : MonoBehaviour
         audioSource.PlayOneShot(sonidoAparicion);
     }
 
-    public void MostrarError(int fase, int cuadro)
+    public void MostrarError(int cuadro)
     {
         if (!listo || calibrando)
         {
             return;
         }
 
-        List<ContenidoSuperficie> lista = fase == 1 ? fase1 : fase2;
-
-        if (cuadro < 0 || cuadro >= lista.Count || lista[cuadro] == null || string.IsNullOrWhiteSpace(lista[cuadro].nombreSuperficie))
+        if (cuadro < 0 || cuadro >= fotos.Count || fotos[cuadro] == null || string.IsNullOrWhiteSpace(fotos[cuadro].nombreSuperficie))
         {
-            Debug.LogWarning("Mapping: no se sabe que superficie marcar en rojo (fase " + fase + ", cuadro " + cuadro + ").");
+            Debug.LogWarning("Mapping: no se sabe que superficie marcar en rojo (cuadro " + cuadro + ").");
             return;
         }
 
-        string nombre = lista[cuadro].nombreSuperficie;
+        string nombre = fotos[cuadro].nombreSuperficie;
         Coroutine anterior;
 
         if (destellos.TryGetValue(nombre, out anterior) && anterior != null)
@@ -364,17 +404,22 @@ public class MappingExperiencia : MonoBehaviour
             return;
         }
 
-        int totalFases = fase1.Count + fase2.Count;
+        int totalPasos = fotos.Count * 2;
 
-        if (pasoDebug < fase1.Count)
+        if (pasoDebug < totalPasos)
         {
-            Proyectar(1, pasoDebug);
+            int indice = pasoDebug / 2;
+
+            if (pasoDebug % 2 == 0)
+            {
+                ColocarFoto(indice);
+            }
+            else
+            {
+                CompletarFoto(indice);
+            }
         }
-        else if (pasoDebug < totalFases)
-        {
-            Proyectar(2, pasoDebug - fase1.Count);
-        }
-        else if (pasoDebug == totalFases)
+        else if (pasoDebug == totalPasos)
         {
             IniciarFinal();
         }
@@ -547,7 +592,7 @@ public class MappingExperiencia : MonoBehaviour
         }
         else
         {
-            int total = fase1.Count + fase2.Count + 1;
+            int total = fotos.Count * 2 + 1;
             texto = "MAPPING DEBUG | paso " + Mathf.Min(pasoDebug, total) + " de " + total + " | " + teclaDebugSiguiente + ": siguiente | " + teclaDebugReiniciar + ": reiniciar | " + teclaDebugError + ": error | " + teclaCalibracion + ": calibrar";
         }
 

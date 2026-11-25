@@ -184,7 +184,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &127126746
 RectTransform:
   m_ObjectHideFlags: 0
@@ -321,7 +321,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &231893246
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -855,31 +855,51 @@ MonoBehaviour:
     imagen: {fileID: 2800000, guid: b4095bb1b411f1747b8c0a773e10a123, type: 3}
     video: {fileID: 0}
   - nombreSuperficie: Superficie_02
-    imagen: {fileID: 2800000, guid: acd631bcfe4977047bc8f4d65d4759e4, type: 3}
-    video: {fileID: 0}
-  - nombreSuperficie: Superficie_03
     imagen: {fileID: 2800000, guid: ec25f28ab39d16d44897f478adf5a7f6, type: 3}
     video: {fileID: 0}
-  fase1:
+  - nombreSuperficie: Superficie_03
+    imagen: {fileID: 2800000, guid: acd631bcfe4977047bc8f4d65d4759e4, type: 3}
+    video: {fileID: 0}
   - nombreSuperficie: Superficie_04
-    imagen: {fileID: 2800000, guid: dcaad925700d66240b61ad31bcc0b479, type: 3}
+    imagen: {fileID: 2800000, guid: 24ad5984598874549988b98f7db69e75, type: 3}
     video: {fileID: 0}
   - nombreSuperficie: Superficie_05
-    imagen: {fileID: 2800000, guid: bbe9dedfff1cb524eb3dffcf70ad1e8c, type: 3}
+    imagen: {fileID: 2800000, guid: 5d32d0842f2fae3468861a34336f1491, type: 3}
     video: {fileID: 0}
   - nombreSuperficie: Superficie_06
-    imagen: {fileID: 2800000, guid: b4ed66d3e330fcd4293296a01f118f6f, type: 3}
+    imagen: {fileID: 2800000, guid: e28b61c3e446475409d05dfe2a9e960c, type: 3}
     video: {fileID: 0}
-  fase2:
-  - nombreSuperficie: Superficie_04
-    imagen: {fileID: 2800000, guid: bbe9dedfff1cb524eb3dffcf70ad1e8c, type: 3}
-    video: {fileID: 0}
-  - nombreSuperficie: Superficie_05
-    imagen: {fileID: 2800000, guid: 7fbb650c0fb86b744ab94b7d6ec9d9ad, type: 3}
-    video: {fileID: 0}
-  - nombreSuperficie: Superficie_06
-    imagen: {fileID: 2800000, guid: dcaad925700d66240b61ad31bcc0b479, type: 3}
-    video: {fileID: 0}
+  fotos:
+  - nombre: Wawita
+    nombreSuperficie: Superficie_07
+    foto: {fileID: 2800000, guid: 2a31c7f7e9289d544836b51fef1b9481, type: 3}
+    fotoActualizada: {fileID: 2800000, guid: 3a808be6885edb44b8babd882e0f0d3d, type: 3}
+    videoActualizado: {fileID: 0}
+  - nombre: Madre
+    nombreSuperficie: Superficie_08
+    foto: {fileID: 2800000, guid: 0a71f37d276403f438f26c66db0dad9b, type: 3}
+    fotoActualizada: {fileID: 2800000, guid: d54f2d5804e863243988cc97269bc65e, type: 3}
+    videoActualizado: {fileID: 0}
+  - nombre: Teen
+    nombreSuperficie: Superficie_09
+    foto: {fileID: 2800000, guid: c8c5db6700992dd41add9a690c88c42a, type: 3}
+    fotoActualizada: {fileID: 2800000, guid: 24ad5984598874549988b98f7db69e75, type: 3}
+    videoActualizado: {fileID: 0}
+  - nombre: Polola
+    nombreSuperficie: Superficie_10
+    foto: {fileID: 2800000, guid: 111230270400fed4e9d89d1eb0d590ee, type: 3}
+    fotoActualizada: {fileID: 2800000, guid: dcaad925700d66240b61ad31bcc0b479, type: 3}
+    videoActualizado: {fileID: 0}
+  - nombre: boda
+    nombreSuperficie: Superficie_11
+    foto: {fileID: 2800000, guid: 0d8454845c52b714b965786f19b26bb7, type: 3}
+    fotoActualizada: {fileID: 2800000, guid: 5e4b2142591cc104f8eef36cc309eced, type: 3}
+    videoActualizado: {fileID: 0}
+  - nombre: Viejitos
+    nombreSuperficie: Superficie_12
+    foto: {fileID: 2800000, guid: 985ce64ee1973ad478d32c51cb66b716, type: 3}
+    fotoActualizada: {fileID: 2800000, guid: 33bc1e6313b4b9b4e89bef0c23288b53, type: 3}
+    videoActualizado: {fileID: 0}
   contenidoFinal:
   - nombreSuperficie: CHINFINAL
     imagen: {fileID: 2800000, guid: 7fbb650c0fb86b744ab94b7d6ec9d9ad, type: 3}
@@ -1073,7 +1093,8 @@ MonoBehaviour:
   conexionTelefono: {fileID: 496715389}
   distanciaUmbralCm: 100
   audioSource: {fileID: 1267991947}
-  clip: {fileID: 8300000, guid: 72edb408553945143bebdd9537ad9f2f, type: 3}
+  clip: {fileID: 8300000, guid: 9cbe3a96ce4783c468692fac5020f221, type: 3}
+  reproducirClipAlAbrir: 0
   cantidadLedsAnillo: 16
   colorLeds: {r: 0.020247417, g: 0.7356357, b: 0.8584906, a: 1}
   textoDistancia: {fileID: 231893246}
@@ -1251,7 +1272,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1629066774
 RectTransform:
   m_ObjectHideFlags: 0
@@ -1405,43 +1426,41 @@ MonoBehaviour:
   cofre: {fileID: 1267991950}
   audioSource: {fileID: 1267991947}
   musicaSource: {fileID: 1267991947}
-  fase1:
-  - nombre: Foto1
-    audio: {fileID: 8300000, guid: 72edb408553945143bebdd9537ad9f2f, type: 3}
-    ledsIndices: 00000000010000000200000003000000
-    colorLeds: {r: 0.8396226, g: 0.011881431, b: 0.011881431, a: 0}
-    teclaDebug: 0
-  - nombre: Foto2
-    audio: {fileID: 8300000, guid: 72edb408553945143bebdd9537ad9f2f, type: 3}
-    ledsIndices: 04000000050000000600000007000000
-    colorLeds: {r: 0.73685735, g: 0.9433962, b: 0.20024922, a: 0}
-    teclaDebug: 0
-  - nombre: Foto3
-    audio: {fileID: 8300000, guid: 72edb408553945143bebdd9537ad9f2f, type: 3}
-    ledsIndices: 08000000090000000a0000000b000000
-    colorLeds: {r: 0.7735849, g: 0.25178, b: 0.25178, a: 0}
-    teclaDebug: 0
-  audioFinalFase1: {fileID: 8300000, guid: 61992ed1e7674b046b270b009c51f647, type: 3}
-  fase2:
-  - nombre: Foto4
-    audio: {fileID: 8300000, guid: 72edb408553945143bebdd9537ad9f2f, type: 3}
-    ledsIndices: 0000000001000000020000000300000004000000
-    colorLeds: {r: 0.8207547, g: 0.543223, b: 0.13550194, a: 0}
-    teclaDebug: 0
-  - nombre: Foto5
-    audio: {fileID: 8300000, guid: 72edb408553945143bebdd9537ad9f2f, type: 3}
-    ledsIndices: 0500000006000000070000000800000009000000
-    colorLeds: {r: 0.8867924, g: 0.31372374, b: 0.31372374, a: 0}
-    teclaDebug: 0
-  - nombre: Foto6
-    audio: {fileID: 8300000, guid: 72edb408553945143bebdd9537ad9f2f, type: 3}
-    ledsIndices: 0a0000000b0000000c0000000d0000000e0000000f000000
-    colorLeds: {r: 0.48540607, g: 0.7075472, b: 0.34376115, a: 0}
-    teclaDebug: 0
-  audioFinal: {fileID: 8300000, guid: 72edb408553945143bebdd9537ad9f2f, type: 3}
-  musicaFinal: {fileID: 8300000, guid: ee275b6cfedaa754387a17719d2c4cdd, type: 3}
+  fotos:
+  - nombre: Wawita
+    audio: {fileID: 8300000, guid: eb01df3b6aee9cf42b03d6a134030201, type: 3}
+    ledsIndices: 000000000100000002000000
+    colorLeds: {r: 0.48900855, g: 0.53340596, b: 0.9339623, a: 0}
+  - nombre: "Mam\xE1"
+    audio: {fileID: 8300000, guid: 07fcedaa9177108448648e156ea97639, type: 3}
+    ledsIndices: 030000000400000005000000
+    colorLeds: {r: 0.13424788, g: 0.9622642, b: 0.013616921, a: 0}
+  - nombre: Teen
+    audio: {fileID: 8300000, guid: 00f1c7b2ce8191f4faa47e0a880f931d, type: 3}
+    ledsIndices: 060000000700000008000000
+    colorLeds: {r: 1, g: 0.73434687, b: 0, a: 0}
+  - nombre: Pololeo
+    audio: {fileID: 8300000, guid: aae14ca2a6804e946adff5039f97e48f, type: 3}
+    ledsIndices: 090000000a0000000b000000
+    colorLeds: {r: 0.4769117, g: 0, b: 0.5566038, a: 0}
+  - nombre: Matri
+    audio: {fileID: 8300000, guid: 1c94c0c51ed42c74dba751d475a1a76b, type: 3}
+    ledsIndices: 0c0000000d000000
+    colorLeds: {r: 0.9716981, g: 0.24874021, b: 0, a: 0}
+  - nombre: Viejitos
+    audio: {fileID: 8300000, guid: 944159de84019cb4691f1f93aa8d6c61, type: 3}
+    ledsIndices: 0e0000000f000000
+    colorLeds: {r: 1, g: 1, b: 1, a: 0}
+  audioExplicacion: {fileID: 8300000, guid: 9cbe3a96ce4783c468692fac5020f221, type: 3}
+  pausaAntesExplicacion: 0.3
+  audioFinal: {fileID: 8300000, guid: 5903d097dc1af09458eb2a7101db4f50, type: 3}
+  pausaAntesMusica: 0.3
+  musicaFinal: {fileID: 8300000, guid: 2b57e2e10b08a694c928ed0b890b9615, type: 3}
   colorAnimacionFinal: {r: 0.754717, g: 0.06763971, b: 0.6582268, a: 1}
-  alProyectar:
+  alColocarFoto:
+    m_PersistentCalls:
+      m_Calls: []
+  alCompletarFoto:
     m_PersistentCalls:
       m_Calls: []
   alIniciarFinal:
@@ -1461,12 +1480,14 @@ MonoBehaviour:
   sonidoAmbiente: {fileID: 0}
   volumenAmbiente: 0.6
   segundosFundidoAmbiente: 1.5
-  sonidoAbrirCaja: {fileID: 0}
-  sonidoCambioFase: {fileID: 0}
-  sonidoFaseCompleta: {fileID: 0}
-  sonidoError: {fileID: 0}
+  sonidoAbrirCaja: {fileID: 8300000, guid: 773a07214a931154dac952f179dc9369, type: 3}
+  sonidoRecuerdoCompleto: {fileID: 0}
+  sonidoError: {fileID: 8300000, guid: 95068e4e94e619b4382a45241ad47357, type: 3}
+  colorCorrecto: {r: 0, g: 1, b: 0, a: 1}
+  duracionCorrectoSegundos: 1
   colorError: {r: 1, g: 0, b: 0, a: 1}
   duracionErrorSegundos: 1
+  teclaDebugPaso: 111
   teclaDebugError: 114
 --- !u!4 &1640068815
 Transform:
