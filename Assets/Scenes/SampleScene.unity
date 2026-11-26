@@ -882,18 +882,18 @@ MonoBehaviour:
     videoActualizado: {fileID: 0}
   - nombre: Teen
     nombreSuperficie: Superficie_09
-    foto: {fileID: 2800000, guid: c8c5db6700992dd41add9a690c88c42a, type: 3}
-    fotoActualizada: {fileID: 2800000, guid: 24ad5984598874549988b98f7db69e75, type: 3}
+    foto: {fileID: 2800000, guid: 30b7295dc2e59a045b6b73b3fa66277a, type: 3}
+    fotoActualizada: {fileID: 2800000, guid: 0e8f408a3e89e304d9720139abb04d9b, type: 3}
     videoActualizado: {fileID: 0}
   - nombre: Polola
     nombreSuperficie: Superficie_10
-    foto: {fileID: 2800000, guid: 111230270400fed4e9d89d1eb0d590ee, type: 3}
-    fotoActualizada: {fileID: 2800000, guid: dcaad925700d66240b61ad31bcc0b479, type: 3}
+    foto: {fileID: 2800000, guid: 0e554037a5ecabc4cab4715b75366fee, type: 3}
+    fotoActualizada: {fileID: 2800000, guid: 5fbfe2a7667e31149a0459d82f257822, type: 3}
     videoActualizado: {fileID: 0}
   - nombre: boda
     nombreSuperficie: Superficie_11
-    foto: {fileID: 2800000, guid: 0d8454845c52b714b965786f19b26bb7, type: 3}
-    fotoActualizada: {fileID: 2800000, guid: 5e4b2142591cc104f8eef36cc309eced, type: 3}
+    foto: {fileID: 2800000, guid: 5e4b2142591cc104f8eef36cc309eced, type: 3}
+    fotoActualizada: {fileID: 2800000, guid: 0d8454845c52b714b965786f19b26bb7, type: 3}
     videoActualizado: {fileID: 0}
   - nombre: Viejitos
     nombreSuperficie: Superficie_12
@@ -1504,6 +1504,93 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2111648724
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2111648726}
+  - component: {fileID: 2111648725}
+  m_Layer: 0
+  m_Name: Fondo
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!212 &2111648725
+SpriteRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2111648724}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 0
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_Sprite: {fileID: 1812728363207255372, guid: 6cda07e290f96764bad51a975340c070, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_FlipX: 0
+  m_FlipY: 0
+  m_DrawMode: 0
+  m_Size: {x: 1, y: 1}
+  m_AdaptiveModeThreshold: 0.5
+  m_SpriteTileMode: 0
+  m_WasSpriteAssigned: 1
+  m_MaskInteraction: 0
+  m_SpriteSortPoint: 0
+--- !u!4 &2111648726
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2111648724}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.0639, y: -0.027, z: 0}
+  m_LocalScale: {x: 1.7769625, y: 1.4720278, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2144108379
 GameObject:
   m_ObjectHideFlags: 0
@@ -1565,3 +1652,4 @@ SceneRoots:
   - {fileID: 496715390}
   - {fileID: 1640068815}
   - {fileID: 681276395}
+  - {fileID: 2111648726}
