@@ -14,6 +14,7 @@ public class MappingQuadGraphic : MaskableGraphic
     private int subdivisiones = 8;
 
     private Texture contenido;
+    private bool circular;
     private readonly List<Vector2> puntos = new List<Vector2>();
     private readonly List<Vector2> uv = new List<Vector2>();
 
@@ -23,6 +24,13 @@ public class MappingQuadGraphic : MaskableGraphic
     {
         contenido = textura;
         SetMaterialDirty();
+        SetVerticesDirty();
+    }
+
+    public void EstablecerCircular(bool valor)
+    {
+        if (circular == valor) return;
+        circular = valor;
         SetVerticesDirty();
     }
 
@@ -60,6 +68,12 @@ public class MappingQuadGraphic : MaskableGraphic
         Rect r = rectTransform.rect;
         Color32 tinte = color;
         int nivel = Mathf.Clamp(subdivisiones, 1, 16);
+
+        if (puntos.Count == 4 && circular)
+        {
+            AgregarCirculo(vh, r, tinte, nivel);
+            return;
+        }
 
         if (puntos.Count == 4)
         {
@@ -162,6 +176,75 @@ public class MappingQuadGraphic : MaskableGraphic
                 {
                     vh.AddTriangle(actual, arriba, derecha);
                     vh.AddTriangle(derecha, arriba, diagonal);
+                }
+            }
+        }
+    }
+
+    private void AgregarVerticeBilineal(VertexHelper vh, Rect r, Color32 tinte, float u, float v)
+    {
+        float abajo = 1f - v;
+        Vector2 punto = puntos[0] * (1f - u) * abajo
+            + puntos[1] * u * abajo
+            + puntos[2] * u * v
+            + puntos[3] * (1f - u) * v;
+        Vector2 coordenadasUV = uv[0] * (1f - u) * abajo
+            + uv[1] * u * abajo
+            + uv[2] * u * v
+            + uv[3] * (1f - u) * v;
+
+        vh.AddVert(
+            new Vector3(r.xMin + punto.x * r.width, r.yMin + punto.y * r.height, 0),
+            tinte,
+            coordenadasUV
+        );
+    }
+
+    private void AgregarCirculo(VertexHelper vh, Rect r, Color32 tinte, int nivel)
+    {
+        int segmentos = Mathf.Max(32, nivel * 8);
+        int anillos = Mathf.Max(1, nivel);
+        int inicio = vh.currentVertCount;
+        bool sentidoPositivo = Cruz(puntos[0], puntos[1], puntos[3]) >= 0f;
+
+        AgregarVerticeBilineal(vh, r, tinte, 0.5f, 0.5f);
+
+        for (int anillo = 1; anillo <= anillos; anillo++)
+        {
+            float radio = 0.5f * anillo / anillos;
+            for (int s = 0; s < segmentos; s++)
+            {
+                float angulo = s * Mathf.PI * 2f / segmentos;
+                AgregarVerticeBilineal(vh, r, tinte, 0.5f + Mathf.Cos(angulo) * radio, 0.5f + Mathf.Sin(angulo) * radio);
+            }
+        }
+
+        for (int s = 0; s < segmentos; s++)
+        {
+            int a = inicio + 1 + s;
+            int b = inicio + 1 + (s + 1) % segmentos;
+            if (sentidoPositivo) vh.AddTriangle(inicio, a, b);
+            else vh.AddTriangle(inicio, b, a);
+        }
+
+        for (int anillo = 1; anillo < anillos; anillo++)
+        {
+            int baseInterior = inicio + 1 + (anillo - 1) * segmentos;
+            int baseExterior = inicio + 1 + anillo * segmentos;
+            for (int s = 0; s < segmentos; s++)
+            {
+                int siguiente = (s + 1) % segmentos;
+                int ia = baseInterior + s, ib = baseInterior + siguiente;
+                int ea = baseExterior + s, eb = baseExterior + siguiente;
+                if (sentidoPositivo)
+                {
+                    vh.AddTriangle(ia, ea, eb);
+                    vh.AddTriangle(ia, eb, ib);
+                }
+                else
+                {
+                    vh.AddTriangle(ia, eb, ea);
+                    vh.AddTriangle(ia, ib, eb);
                 }
             }
         }

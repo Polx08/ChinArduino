@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 985ce64ee1973ad478d32c51cb66b716
+guid: 463c7079b0d45d040a714cc3685f2922
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 5790541446692769753
-    second: ViejosFase1_0
+      213: 1982711446728729104
+    second: Final_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -113,13 +113,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ViejosFase1_0
+      name: Final_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 2400
-        height: 1792
+        width: 896
+        height: 1200
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -128,8 +128,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 9df8c4324c22c5050800000000000000
-      internalID: 5790541446692769753
+      spriteID: 012ed525e81048b10800000000000000
+      internalID: 1982711446728729104
       vertices: []
       indices: 
       edges: []
@@ -148,7 +148,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      ViejosFase1_0: 5790541446692769753
+      Final_0: 1982711446728729104
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

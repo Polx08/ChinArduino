@@ -32,6 +32,7 @@ public class MultiSurfaceMappingController : MonoBehaviour
         public List<Vector2> vertices = new List<Vector2>();
         public List<Vector2> uvs = new List<Vector2>();
         public bool uvsPorCaja = false;
+        public bool circular = false;
         // Compatibilidad: formato P0.3 (4 esquinas).
         public Vector2 bl, br, tr, tl;
     }
@@ -60,6 +61,8 @@ public class MultiSurfaceMappingController : MonoBehaviour
     private int superficieActual = -1;
     private int verticeActual;
     private bool arrastrando;
+    private bool arrastrandoArea;
+    private Vector2 ultimoMouseArea;
     private bool modoAnadir;
     private bool mostrarControles;
     private bool cambiosSinGuardar;
@@ -69,7 +72,7 @@ public class MultiSurfaceMappingController : MonoBehaviour
     private int anchoPrevio, altoPrevio;
 
     private const float PanelX = 10f, PanelY = 10f;
-    private const float PanelAncho = 650f, PanelAlto = 470f;
+    private const float PanelAncho = 650f, PanelAlto = 540f;
     private string RutaArchivo => Path.Combine(Application.persistentDataPath, archivoJSON);
     private bool mostrarPanel = true;
     private bool edicionActiva = true;
@@ -178,16 +181,18 @@ public class MultiSurfaceMappingController : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) Guardar();
         if (Input.GetKeyDown(KeyCode.Delete)) EliminarSuperficieSeleccionada();
         if (Input.GetKeyDown(KeyCode.V)) AlternarVisibilidad();
+        if (Input.GetKeyDown(KeyCode.C)) AlternarCirculo();
         if (Input.GetKeyDown(KeyCode.Escape)) CancelarInsercion();
 
         if (mostrarControles)
         {
             if (Input.GetKeyDown(KeyCode.A)) AlternarInsercion();
             if (Input.GetKeyDown(KeyCode.X)) EliminarVerticeSeleccionado();
+            if (Input.GetKeyDown(KeyCode.E)) Enderezar();
             ProcesarMouse();
             if (!modoAnadir) ProcesarFlechas();
         }
-        else arrastrando = false;
+        else { arrastrando = false; arrastrandoArea = false; }
 
         ActualizarDestello();
         if (anchoPrevio != Screen.width || altoPrevio != Screen.height)
@@ -291,6 +296,7 @@ public class MultiSurfaceMappingController : MonoBehaviour
         s.dibujo.raycastTarget = false;
         s.dibujo.EstablecerContenido(s.texturaPrueba);
         s.dibujo.EstablecerPoligono(datos.vertices, datos.uvs);
+        s.dibujo.EstablecerCircular(datos.circular);
 
         for (int j = 0; j < datos.vertices.Count; j++)
             CrearControl(s, j);
@@ -556,10 +562,104 @@ public class MultiSurfaceMappingController : MonoBehaviour
                 }
                 if (arrastrando) break;
             }
+
+            if (!arrastrando)
+            {
+                Vector2 normal = NormalizarMouse(mouse);
+                for (int i = superficies.Count - 1; i >= 0; i--)
+                {
+                    if (!superficies[i].datos.visible) continue;
+                    if (!PuntoDentro(superficies[i].datos.vertices, normal)) continue;
+                    if (i != superficieActual) Seleccionar(i, verticeActual);
+                    arrastrandoArea = true;
+                    ultimoMouseArea = normal;
+                    break;
+                }
+            }
         }
         if (arrastrando && Input.GetMouseButton(0) && superficieActual >= 0)
             MoverSeleccionado(NormalizarMouse(Input.mousePosition));
-        if (Input.GetMouseButtonUp(0)) { arrastrando = false; avisoFiguraInvalida = false; }
+        if (arrastrandoArea && Input.GetMouseButton(0) && superficieActual >= 0)
+        {
+            Vector2 actual = NormalizarMouse(Input.mousePosition);
+            MoverSuperficie(actual - ultimoMouseArea);
+            ultimoMouseArea = actual;
+        }
+        if (Input.GetMouseButtonUp(0)) { arrastrando = false; arrastrandoArea = false; avisoFiguraInvalida = false; }
+    }
+
+    private static bool PuntoDentro(List<Vector2> poligono, Vector2 punto)
+    {
+        bool dentro = false;
+        for (int i = 0, j = poligono.Count - 1; i < poligono.Count; j = i++)
+        {
+            Vector2 a = poligono[i], b = poligono[j];
+            if ((a.y > punto.y) != (b.y > punto.y) &&
+                punto.x < (b.x - a.x) * (punto.y - a.y) / (b.y - a.y) + a.x)
+                dentro = !dentro;
+        }
+        return dentro;
+    }
+
+    private void MoverSuperficie(Vector2 delta)
+    {
+        if (superficieActual < 0) return;
+        var s = superficies[superficieActual];
+        var v = s.datos.vertices;
+        if (v.Count == 0 || delta.sqrMagnitude < 0.0000000001f) return;
+
+        float minX = float.PositiveInfinity, minY = float.PositiveInfinity;
+        float maxX = float.NegativeInfinity, maxY = float.NegativeInfinity;
+        foreach (Vector2 p in v)
+        {
+            minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
+            minY = Mathf.Min(minY, p.y); maxY = Mathf.Max(maxY, p.y);
+        }
+        delta.x = Mathf.Clamp(delta.x, -minX, 1f - maxX);
+        delta.y = Mathf.Clamp(delta.y, -minY, 1f - maxY);
+
+        for (int i = 0; i < v.Count; i++) v[i] += delta;
+        cambiosSinGuardar = true;
+        SincronizarSuperficie(s);
+    }
+
+    private void Enderezar()
+    {
+        if (superficieActual < 0) { Registrar("No hay superficie seleccionada."); return; }
+        CancelarInsercion();
+        var s = superficies[superficieActual];
+        var v = s.datos.vertices;
+
+        float minX = float.PositiveInfinity, minY = float.PositiveInfinity;
+        float maxX = float.NegativeInfinity, maxY = float.NegativeInfinity;
+        foreach (Vector2 p in v)
+        {
+            minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
+            minY = Mathf.Min(minY, p.y); maxY = Mathf.Max(maxY, p.y);
+        }
+        if (maxX - minX < 0.02f) maxX = Mathf.Min(1f, minX + 0.02f);
+        if (maxY - minY < 0.02f) maxY = Mathf.Min(1f, minY + 0.02f);
+
+        s.datos.vertices = new List<Vector2>
+        {
+            new Vector2(minX, minY), new Vector2(maxX, minY),
+            new Vector2(maxX, maxY), new Vector2(minX, maxY)
+        };
+        s.datos.uvs = new List<Vector2> { Vector2.zero, Vector2.right, Vector2.one, Vector2.up };
+        s.datos.uvsPorCaja = false;
+
+        if (s.controles.Count != 4)
+        {
+            foreach (var control in s.controles) Destroy(control.gameObject);
+            s.controles.Clear();
+            s.imagenes.Clear();
+            for (int j = 0; j < 4; j++) CrearControl(s, j);
+        }
+
+        verticeActual = Mathf.Clamp(verticeActual, 0, 3);
+        cambiosSinGuardar = true;
+        ActualizarAspecto();
+        Registrar(s.datos.nombre + " enderezada como rectangulo (ENTER para guardar)");
     }
 
     private void MoverSeleccionado(Vector2 nuevo)
@@ -588,7 +688,7 @@ public class MultiSurfaceMappingController : MonoBehaviour
 
     private void ProcesarFlechas()
     {
-        if (superficieActual < 0 || arrastrando) return;
+        if (superficieActual < 0 || arrastrando || arrastrandoArea) return;
         int dx = 0, dy = 0;
         if (Input.GetKeyDown(KeyCode.LeftArrow)) dx--;
         if (Input.GetKeyDown(KeyCode.RightArrow)) dx++;
@@ -596,6 +696,11 @@ public class MultiSurfaceMappingController : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.DownArrow)) dy--;
         if (dx == 0 && dy == 0) return;
         int paso = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? 10 : 1;
+        if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
+        {
+            MoverSuperficie(new Vector2(dx * paso / Mathf.Max(1f, Screen.width), dy * paso / Mathf.Max(1f, Screen.height)));
+            return;
+        }
         Vector2 p = superficies[superficieActual].datos.vertices[verticeActual];
         p.x = Mathf.Clamp01(p.x + dx * paso / Mathf.Max(1f, Screen.width));
         p.y = Mathf.Clamp01(p.y + dy * paso / Mathf.Max(1f, Screen.height));
@@ -715,6 +820,22 @@ public class MultiSurfaceMappingController : MonoBehaviour
         cambiosSinGuardar = true;
         ActualizarAspecto();
         Registrar("Vertice eliminado. Quedan " + s.datos.vertices.Count + ".");
+    }
+
+    private void AlternarCirculo()
+    {
+        if (superficieActual < 0) return;
+        CancelarInsercion();
+        var s = superficies[superficieActual];
+        if (s.datos.vertices.Count != 4)
+        {
+            Registrar("El circulo solo funciona en superficies de 4 vertices.");
+            return;
+        }
+        s.datos.circular = !s.datos.circular;
+        s.dibujo.EstablecerCircular(s.datos.circular);
+        cambiosSinGuardar = true;
+        Registrar(s.datos.nombre + (s.datos.circular ? ": circulo" : ": poligono") + " (ENTER para guardar)");
     }
 
     private void AlternarVisibilidad()
@@ -902,12 +1023,12 @@ public class MultiSurfaceMappingController : MonoBehaviour
             );
 
             GUILayout.Label(
-                "F1: panel | F2: controles | V: visibilidad",
+                "F1: panel | F2: controles | V: visibilidad | C: circulo",
                 estiloTexto
             );
 
             GUILayout.Label(
-                "Arrastrar: mover vertice | Flechas: 1 px",
+                "Arrastrar punto: vertice | Arrastrar dentro: mover area | Flechas: 1 px",
                 estiloTexto
             );
 
@@ -942,6 +1063,20 @@ public class MultiSurfaceMappingController : MonoBehaviour
             }
 
             GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+
+            if (GUILayout.Button("ENDEREZAR [E]", GUILayout.Height(36)))
+            {
+                Enderezar();
+            }
+
+            if (GUILayout.Button("CIRCULO / CUADRADO [C]", GUILayout.Height(36)))
+            {
+                AlternarCirculo();
+            }
+
+            GUILayout.EndHorizontal();
+            GUILayout.Label("Ctrl + flechas: mover el area completa", estiloTexto);
 
             GUILayout.Label(
                 modoAnadir

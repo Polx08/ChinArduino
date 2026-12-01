@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 using UnityEngine.Video;
 
 public class MappingExperiencia : MonoBehaviour
@@ -25,6 +26,8 @@ public class MappingExperiencia : MonoBehaviour
         public Texture fotoActualizada;
         [Tooltip("Opcional. Si se asigna, se usa en vez de la foto actualizada y se reproduce en loop")]
         public VideoClip videoActualizado;
+        [Tooltip("Opcional. Imagen que se ve antes de colocar la foto. Si queda vacia se usa la misma foto, atenuada")]
+        public Texture pista;
     }
 
     [Header("Referencias")]
@@ -41,6 +44,20 @@ public class MappingExperiencia : MonoBehaviour
 
     [Header("Final (se muestra durante la secuencia final)")]
     public List<ContenidoSuperficie> contenidoFinal = new List<ContenidoSuperficie>();
+
+    [Header("Final a pantalla completa (no necesita superficie)")]
+    [Tooltip("Imagen que cubre toda la pantalla al empezar el final")]
+    public Texture imagenFinalPantalla;
+    [Tooltip("Opcional. Si se asigna, se usa en vez de la imagen y se reproduce en loop")]
+    public VideoClip videoFinalPantalla;
+    [Tooltip("Si esta activo, la imagen cubre la pantalla sin deformarse (puede recortar los bordes)")]
+    public bool mantenerProporcionFinal = true;
+    public float segundosAparicionFinal = 1.5f;
+
+    [Header("Pistas")]
+    [Tooltip("Antes de colocar cada foto, su cuadro muestra la pista atenuada para saber donde va")]
+    public bool mostrarPistas = true;
+    [Range(0.05f, 1f)] public float opacidadPista = 0.35f;
 
     [Header("Aparicion")]
     [Tooltip("Si esta activo, las imagenes fijas aparecen recien al abrir la caja. Si no, desde que termina la calibracion")]
@@ -73,6 +90,13 @@ public class MappingExperiencia : MonoBehaviour
     int pasoDebug = 0;
     GUIStyle estiloDebug;
     readonly Dictionary<string, Coroutine> destellos = new Dictionary<string, Coroutine>();
+    readonly Dictionary<string, Color> tintes = new Dictionary<string, Color>();
+    GameObject canvasFinal;
+    RawImage imagenFinal;
+    AspectRatioFitter ajusteFinal;
+    VideoPlayer reproductorFinal;
+    RenderTexture texturaVideoFinal;
+    Coroutine aparicionFinal;
 
     void Awake()
     {
@@ -208,7 +232,7 @@ public class MappingExperiencia : MonoBehaviour
                 StopCoroutine(par.Value);
             }
 
-            editor.TenirSuperficie(par.Key, Color.white);
+            editor.TenirSuperficie(par.Key, TinteDe(par.Key));
         }
 
         destellos.Clear();
@@ -216,6 +240,7 @@ public class MappingExperiencia : MonoBehaviour
 
     void EntrarCalibracion()
     {
+        OcultarFinalPantalla();
         DetenerDestellos();
         calibrando = true;
         editor.EstablecerEdicion(true);
@@ -223,6 +248,7 @@ public class MappingExperiencia : MonoBehaviour
         foreach (string nombre in editor.ObtenerNombresSuperficies())
         {
             editor.CambiarContenido(nombre, null);
+            editor.TenirSuperficie(nombre, Color.white);
         }
 
         Debug.Log("Mapping: modo calibracion.");
@@ -253,6 +279,7 @@ public class MappingExperiencia : MonoBehaviour
         contenido.nombreSuperficie = entrada.nombreSuperficie;
         contenido.imagen = entrada.foto;
         Aplicar(contenido);
+        Tenir(entrada.nombreSuperficie, Color.white);
         Debug.Log("Mapping: foto " + indice + " (" + entrada.nombre + ") en " + entrada.nombreSuperficie + ".");
     }
 
@@ -271,6 +298,7 @@ public class MappingExperiencia : MonoBehaviour
         contenido.imagen = entrada.fotoActualizada != null ? entrada.fotoActualizada : entrada.foto;
         contenido.video = entrada.videoActualizado;
         Aplicar(contenido);
+        Tenir(entrada.nombreSuperficie, Color.white);
         Debug.Log("Mapping: foto " + indice + " (" + entrada.nombre + ") actualizada.");
     }
 
@@ -283,7 +311,155 @@ public class MappingExperiencia : MonoBehaviour
             Aplicar(contenido);
         }
 
+        MostrarFinalPantalla();
         Debug.Log("Mapping: contenido final.");
+    }
+
+    void CrearFinalPantalla()
+    {
+        if (canvasFinal != null)
+        {
+            return;
+        }
+
+        canvasFinal = new GameObject("Final_Pantalla_Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+        canvasFinal.transform.SetParent(transform, false);
+        Canvas canvas = canvasFinal.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 300;
+
+        GameObject fondo = new GameObject("Fondo", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        fondo.transform.SetParent(canvasFinal.transform, false);
+        RectTransform rectFondo = fondo.GetComponent<RectTransform>();
+        rectFondo.anchorMin = Vector2.zero;
+        rectFondo.anchorMax = Vector2.one;
+        rectFondo.offsetMin = Vector2.zero;
+        rectFondo.offsetMax = Vector2.zero;
+        Image imagenFondo = fondo.GetComponent<Image>();
+        imagenFondo.color = Color.black;
+        imagenFondo.raycastTarget = false;
+
+        GameObject contenidoImagen = new GameObject("Imagen", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage), typeof(AspectRatioFitter));
+        contenidoImagen.transform.SetParent(canvasFinal.transform, false);
+        RectTransform rect = contenidoImagen.GetComponent<RectTransform>();
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+        imagenFinal = contenidoImagen.GetComponent<RawImage>();
+        imagenFinal.raycastTarget = false;
+        ajusteFinal = contenidoImagen.GetComponent<AspectRatioFitter>();
+
+        canvasFinal.SetActive(false);
+    }
+
+    void MostrarFinalPantalla()
+    {
+        if (imagenFinalPantalla == null && videoFinalPantalla == null)
+        {
+            return;
+        }
+
+        CrearFinalPantalla();
+        Texture textura = imagenFinalPantalla;
+        float ancho = imagenFinalPantalla != null ? imagenFinalPantalla.width : 16f;
+        float alto = imagenFinalPantalla != null ? imagenFinalPantalla.height : 9f;
+
+        if (videoFinalPantalla != null)
+        {
+            if (reproductorFinal == null)
+            {
+                reproductorFinal = canvasFinal.AddComponent<VideoPlayer>();
+                reproductorFinal.playOnAwake = false;
+                reproductorFinal.isLooping = true;
+                reproductorFinal.renderMode = VideoRenderMode.RenderTexture;
+                reproductorFinal.audioOutputMode = VideoAudioOutputMode.None;
+            }
+
+            ancho = Mathf.Max(16, (int)videoFinalPantalla.width);
+            alto = Mathf.Max(16, (int)videoFinalPantalla.height);
+
+            if (texturaVideoFinal == null || texturaVideoFinal.width != (int)ancho || texturaVideoFinal.height != (int)alto)
+            {
+                if (texturaVideoFinal != null)
+                {
+                    reproductorFinal.targetTexture = null;
+                    texturaVideoFinal.Release();
+                    Destroy(texturaVideoFinal);
+                }
+
+                texturaVideoFinal = new RenderTexture((int)ancho, (int)alto, 0);
+            }
+
+            reproductorFinal.clip = videoFinalPantalla;
+            reproductorFinal.targetTexture = texturaVideoFinal;
+            reproductorFinal.Play();
+            textura = texturaVideoFinal;
+        }
+
+        imagenFinal.texture = textura;
+        ajusteFinal.aspectMode = mantenerProporcionFinal ? AspectRatioFitter.AspectMode.EnvelopeParent : AspectRatioFitter.AspectMode.None;
+        ajusteFinal.aspectRatio = ancho / Mathf.Max(1f, alto);
+
+        if (!mantenerProporcionFinal)
+        {
+            RectTransform rect = imagenFinal.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+
+        canvasFinal.SetActive(true);
+
+        if (aparicionFinal != null)
+        {
+            StopCoroutine(aparicionFinal);
+        }
+
+        aparicionFinal = StartCoroutine(AparecerFinal());
+    }
+
+    IEnumerator AparecerFinal()
+    {
+        CanvasGroup grupo = canvasFinal.GetComponent<CanvasGroup>();
+
+        if (grupo == null)
+        {
+            grupo = canvasFinal.AddComponent<CanvasGroup>();
+        }
+
+        grupo.blocksRaycasts = false;
+        float tiempo = 0f;
+
+        while (tiempo < segundosAparicionFinal)
+        {
+            tiempo += Time.deltaTime;
+            grupo.alpha = Mathf.Clamp01(tiempo / Mathf.Max(0.01f, segundosAparicionFinal));
+            yield return null;
+        }
+
+        grupo.alpha = 1f;
+        aparicionFinal = null;
+    }
+
+    void OcultarFinalPantalla()
+    {
+        if (aparicionFinal != null)
+        {
+            StopCoroutine(aparicionFinal);
+            aparicionFinal = null;
+        }
+
+        if (reproductorFinal != null)
+        {
+            reproductorFinal.Stop();
+        }
+
+        if (canvasFinal != null)
+        {
+            canvasFinal.SetActive(false);
+        }
     }
 
     public void Reiniciar()
@@ -295,6 +471,7 @@ public class MappingExperiencia : MonoBehaviour
 
         experienciaIniciada = false;
         pasoDebug = 0;
+        OcultarFinalPantalla();
         EstadoInicial();
         Debug.Log("Mapping: reiniciado al estado inicial.");
     }
@@ -313,6 +490,7 @@ public class MappingExperiencia : MonoBehaviour
             Aplicar(contenido);
         }
 
+        MostrarPistas();
         SonidoAparicion();
         Debug.Log("Mapping: aparecen las imagenes fijas.");
     }
@@ -383,9 +561,54 @@ public class MappingExperiencia : MonoBehaviour
         destellos.Remove(nombre);
     }
 
+    Color TinteDe(string nombre)
+    {
+        Color tinte;
+        return tintes.TryGetValue(nombre, out tinte) ? tinte : Color.white;
+    }
+
+    void Tenir(string nombre, Color tinte)
+    {
+        tintes[nombre] = tinte;
+
+        if (!calibrando && !destellos.ContainsKey(nombre))
+        {
+            editor.TenirSuperficie(nombre, tinte);
+        }
+    }
+
+    void MostrarPistas()
+    {
+        if (!mostrarPistas)
+        {
+            return;
+        }
+
+        foreach (FotoMapping entrada in fotos)
+        {
+            if (entrada == null || string.IsNullOrWhiteSpace(entrada.nombreSuperficie))
+            {
+                continue;
+            }
+
+            Texture imagen = entrada.pista != null ? entrada.pista : entrada.foto;
+
+            if (imagen == null)
+            {
+                continue;
+            }
+
+            ContenidoSuperficie contenido = new ContenidoSuperficie();
+            contenido.nombreSuperficie = entrada.nombreSuperficie;
+            contenido.imagen = imagen;
+            Aplicar(contenido);
+            Tenir(entrada.nombreSuperficie, new Color(1f, 1f, 1f, opacidadPista));
+        }
+    }
+
     void RestaurarSuperficie(string nombre)
     {
-        editor.TenirSuperficie(nombre, Color.white);
+        editor.TenirSuperficie(nombre, TinteDe(nombre));
         Texture actual;
 
         if (!estado.TryGetValue(nombre, out actual) || actual == null)
@@ -445,6 +668,7 @@ public class MappingExperiencia : MonoBehaviour
         foreach (string nombre in editor.ObtenerNombresSuperficies())
         {
             Asignar(nombre, vacio);
+            Tenir(nombre, Color.white);
         }
 
         if (fijasAlAbrirCaja)
@@ -456,6 +680,8 @@ public class MappingExperiencia : MonoBehaviour
         {
             Aplicar(contenido);
         }
+
+        MostrarPistas();
     }
 
     void VolcarEstado()
@@ -474,6 +700,8 @@ public class MappingExperiencia : MonoBehaviour
             {
                 Debug.LogWarning("Mapping: superficie no encontrada: " + par.Key);
             }
+
+            editor.TenirSuperficie(par.Key, TinteDe(par.Key));
         }
     }
 
@@ -613,6 +841,12 @@ public class MappingExperiencia : MonoBehaviour
         if (vacio != null)
         {
             Destroy(vacio);
+        }
+
+        if (texturaVideoFinal != null)
+        {
+            texturaVideoFinal.Release();
+            Destroy(texturaVideoFinal);
         }
     }
 }
