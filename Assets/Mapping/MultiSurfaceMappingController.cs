@@ -33,6 +33,8 @@ public class MultiSurfaceMappingController : MonoBehaviour
         public List<Vector2> uvs = new List<Vector2>();
         public bool uvsPorCaja = false;
         public bool circular = false;
+        public bool marco = false;
+        public float margenMarco = 0.04f;
         // Compatibilidad: formato P0.3 (4 esquinas).
         public Vector2 bl, br, tr, tl;
     }
@@ -48,6 +50,7 @@ public class MultiSurfaceMappingController : MonoBehaviour
     {
         public DatosSuperficie datos;
         public MappingQuadGraphic dibujo;
+        public MappingQuadGraphic marco;
         public readonly List<RectTransform> controles = new List<RectTransform>();
         public readonly List<Image> imagenes = new List<Image>();
         public Texture2D texturaPrueba;
@@ -72,7 +75,9 @@ public class MultiSurfaceMappingController : MonoBehaviour
     private int anchoPrevio, altoPrevio;
 
     private const float PanelX = 10f, PanelY = 10f;
-    private const float PanelAncho = 650f, PanelAlto = 540f;
+    private const float PanelAncho = 650f, PanelAlto = 600f;
+    private Texture contenidoMarcos;
+    private static readonly List<Vector2> uvsCaja = new List<Vector2> { Vector2.zero, Vector2.right, Vector2.one, Vector2.up };
     private string RutaArchivo => Path.Combine(Application.persistentDataPath, archivoJSON);
     private bool mostrarPanel = true;
     private bool edicionActiva = true;
@@ -182,6 +187,9 @@ public class MultiSurfaceMappingController : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Delete)) EliminarSuperficieSeleccionada();
         if (Input.GetKeyDown(KeyCode.V)) AlternarVisibilidad();
         if (Input.GetKeyDown(KeyCode.C)) AlternarCirculo();
+        if (Input.GetKeyDown(KeyCode.B)) AlternarMarco();
+        if (Input.GetKey(KeyCode.KeypadPlus) || Input.GetKey(KeyCode.Equals)) CambiarMargenMarco(0.05f * Time.deltaTime);
+        if (Input.GetKey(KeyCode.KeypadMinus) || Input.GetKey(KeyCode.Minus)) CambiarMargenMarco(-0.05f * Time.deltaTime);
         if (Input.GetKeyDown(KeyCode.Escape)) CancelarInsercion();
 
         if (mostrarControles)
@@ -298,6 +306,16 @@ public class MultiSurfaceMappingController : MonoBehaviour
         s.dibujo.EstablecerPoligono(datos.vertices, datos.uvs);
         s.dibujo.EstablecerCircular(datos.circular);
 
+        GameObject goMarco = new GameObject(datos.nombre + "_Marco", typeof(RectTransform), typeof(CanvasRenderer), typeof(MappingQuadGraphic));
+        goMarco.transform.SetParent(raiz, false);
+        RectTransform rm = goMarco.GetComponent<RectTransform>();
+        rm.anchorMin = Vector2.zero;
+        rm.anchorMax = Vector2.one;
+        rm.offsetMin = Vector2.zero;
+        rm.offsetMax = Vector2.zero;
+        s.marco = goMarco.GetComponent<MappingQuadGraphic>();
+        s.marco.raycastTarget = false;
+
         for (int j = 0; j < datos.vertices.Count; j++)
             CrearControl(s, j);
 
@@ -343,10 +361,36 @@ public class MultiSurfaceMappingController : MonoBehaviour
         return tex;
     }
 
+    public void OrdenarCapas(Dictionary<string, int> prioridades)
+    {
+        var seleccionada = superficieActual >= 0 && superficieActual < superficies.Count ? superficies[superficieActual] : null;
+        var indices = new List<int>();
+        for (int i = 0; i < superficies.Count; i++) indices.Add(i);
+
+        indices.Sort((a, b) =>
+        {
+            int pa, pb;
+            if (!prioridades.TryGetValue(superficies[a].datos.nombre, out pa)) pa = 0;
+            if (!prioridades.TryGetValue(superficies[b].datos.nombre, out pb)) pb = 0;
+            return pa != pb ? pa.CompareTo(pb) : a.CompareTo(b);
+        });
+
+        var ordenadas = new List<SuperficieRuntime>();
+        foreach (int i in indices) ordenadas.Add(superficies[i]);
+        superficies.Clear();
+        superficies.AddRange(ordenadas);
+        superficieActual = seleccionada != null ? superficies.IndexOf(seleccionada) : -1;
+        OrdenarDibujo();
+    }
+
     private void OrdenarDibujo()
     {
         // Las superficies deben ir detras de TODOS los puntos manipulables.
-        foreach (var s in superficies) s.dibujo.transform.SetAsLastSibling();
+        foreach (var s in superficies)
+        {
+            if (s.marco != null) s.marco.transform.SetAsLastSibling();
+            s.dibujo.transform.SetAsLastSibling();
+        }
         foreach (var s in superficies)
             foreach (var r in s.controles) r.SetAsLastSibling();
     }
@@ -418,6 +462,7 @@ public class MultiSurfaceMappingController : MonoBehaviour
     {
         s.dibujo.gameObject.SetActive(s.datos.visible);
         s.dibujo.EstablecerPoligono(s.datos.vertices, s.datos.uvs);
+        SincronizarMarco(s);
         bool controlesVisibles = mostrarControles && superficieActual >= 0 && superficies[superficieActual] == s;
         for (int j = 0; j < s.controles.Count; j++)
         {
@@ -822,6 +867,110 @@ public class MultiSurfaceMappingController : MonoBehaviour
         Registrar("Vertice eliminado. Quedan " + s.datos.vertices.Count + ".");
     }
 
+    public void EstablecerContenidoMarcos(Texture textura)
+    {
+        contenidoMarcos = textura;
+        foreach (var s in superficies) SincronizarMarco(s);
+    }
+
+    private void SincronizarMarco(SuperficieRuntime s)
+    {
+        if (s.marco == null) return;
+        bool activo = s.datos.visible && s.datos.marco && s.datos.vertices.Count >= 3;
+        s.marco.gameObject.SetActive(activo);
+        if (!activo) return;
+
+        List<Vector2> expandidos = ExpandirPoligono(s.datos.vertices, s.datos.margenMarco);
+        List<Vector2> uvs;
+        if (expandidos.Count == 4)
+        {
+            uvs = uvsCaja;
+        }
+        else
+        {
+            float minX = float.PositiveInfinity, minY = float.PositiveInfinity;
+            float maxX = float.NegativeInfinity, maxY = float.NegativeInfinity;
+            foreach (Vector2 p in expandidos)
+            {
+                minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
+                minY = Mathf.Min(minY, p.y); maxY = Mathf.Max(maxY, p.y);
+            }
+            uvs = new List<Vector2>();
+            foreach (Vector2 p in expandidos)
+                uvs.Add(new Vector2((p.x - minX) / Mathf.Max(0.0001f, maxX - minX), (p.y - minY) / Mathf.Max(0.0001f, maxY - minY)));
+        }
+
+        s.marco.EstablecerPoligono(expandidos, uvs);
+        s.marco.EstablecerCircular(s.datos.circular);
+
+        if (edicionActiva)
+        {
+            s.marco.EstablecerContenido(s.texturaPrueba);
+            s.marco.color = new Color(1f, 1f, 1f, 0.45f);
+        }
+        else
+        {
+            s.marco.EstablecerContenido(contenidoMarcos != null ? contenidoMarcos : Texture2D.blackTexture);
+            s.marco.color = Color.white;
+        }
+    }
+
+    private static List<Vector2> ExpandirPoligono(List<Vector2> vertices, float margen)
+    {
+        float ancho = Mathf.Max(1f, Screen.width);
+        float alto = Mathf.Max(1f, Screen.height);
+        float m = margen * alto;
+        int n = vertices.Count;
+        var pixeles = new List<Vector2>(n);
+        foreach (Vector2 v in vertices) pixeles.Add(new Vector2(v.x * ancho, v.y * alto));
+
+        float area = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            Vector2 a = pixeles[i], b = pixeles[(i + 1) % n];
+            area += a.x * b.y - b.x * a.y;
+        }
+        float sentido = area >= 0f ? 1f : -1f;
+
+        var resultado = new List<Vector2>(n);
+        for (int i = 0; i < n; i++)
+        {
+            Vector2 previo = pixeles[(i - 1 + n) % n];
+            Vector2 actual = pixeles[i];
+            Vector2 siguiente = pixeles[(i + 1) % n];
+            Vector2 e1 = (actual - previo).normalized;
+            Vector2 e2 = (siguiente - actual).normalized;
+            Vector2 n1 = new Vector2(e1.y, -e1.x) * sentido;
+            Vector2 n2 = new Vector2(e2.y, -e2.x) * sentido;
+            float divisor = Mathf.Max(0.2f, 1f + Vector2.Dot(n1, n2));
+            Vector2 desplazado = actual + (n1 + n2) * (m / divisor);
+            resultado.Add(new Vector2(desplazado.x / ancho, desplazado.y / alto));
+        }
+        return resultado;
+    }
+
+    private void AlternarMarco()
+    {
+        if (superficieActual < 0) return;
+        CancelarInsercion();
+        var s = superficies[superficieActual];
+        s.datos.marco = !s.datos.marco;
+        cambiosSinGuardar = true;
+        SincronizarMarco(s);
+        OrdenarDibujo();
+        Registrar(s.datos.nombre + (s.datos.marco ? ": con marco" : ": sin marco") + " (ENTER para guardar)");
+    }
+
+    private void CambiarMargenMarco(float cambio)
+    {
+        if (superficieActual < 0) return;
+        var s = superficies[superficieActual];
+        if (!s.datos.marco) return;
+        s.datos.margenMarco = Mathf.Clamp(s.datos.margenMarco + cambio, 0.002f, 0.5f);
+        cambiosSinGuardar = true;
+        SincronizarMarco(s);
+    }
+
     private void AlternarCirculo()
     {
         if (superficieActual < 0) return;
@@ -834,6 +983,7 @@ public class MultiSurfaceMappingController : MonoBehaviour
         }
         s.datos.circular = !s.datos.circular;
         s.dibujo.EstablecerCircular(s.datos.circular);
+        SincronizarMarco(s);
         cambiosSinGuardar = true;
         Registrar(s.datos.nombre + (s.datos.circular ? ": circulo" : ": poligono") + " (ENTER para guardar)");
     }
@@ -856,6 +1006,7 @@ public class MultiSurfaceMappingController : MonoBehaviour
         var s = superficies[superficieActual];
         string nombre = s.datos.nombre;
         Destroy(s.dibujo.gameObject);
+        if (s.marco != null) Destroy(s.marco.gameObject);
         foreach (var r in s.controles) Destroy(r.gameObject);
         if (s.texturaPrueba != null) Destroy(s.texturaPrueba);
         int indice = superficieActual;
@@ -1073,6 +1224,26 @@ public class MultiSurfaceMappingController : MonoBehaviour
             if (GUILayout.Button("CIRCULO / CUADRADO [C]", GUILayout.Height(36)))
             {
                 AlternarCirculo();
+            }
+
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+
+            bool tieneMarco = superficieActual >= 0 && superficies[superficieActual].datos.marco;
+
+            if (GUILayout.Button(tieneMarco ? "QUITAR MARCO [B]" : "PONER MARCO [B]", GUILayout.Height(36)))
+            {
+                AlternarMarco();
+            }
+
+            if (GUILayout.RepeatButton("MARCO -", GUILayout.Height(36), GUILayout.Width(110)))
+            {
+                CambiarMargenMarco(-0.05f * Time.deltaTime);
+            }
+
+            if (GUILayout.RepeatButton("MARCO +", GUILayout.Height(36), GUILayout.Width(110)))
+            {
+                CambiarMargenMarco(0.05f * Time.deltaTime);
             }
 
             GUILayout.EndHorizontal();

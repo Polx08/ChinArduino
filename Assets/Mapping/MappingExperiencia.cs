@@ -54,6 +54,22 @@ public class MappingExperiencia : MonoBehaviour
     public bool mantenerProporcionFinal = true;
     public float segundosAparicionFinal = 1.5f;
 
+    public enum ModoMascara { Negro, Color, Pulso, Ondas }
+
+    [Header("Marcos (se activan por superficie con la tecla B en la calibracion)")]
+    [Tooltip("Negro: el marco queda sin luz. Color: luz fija. Pulso: la luz respira. Ondas: ondas que salen del centro")]
+    public ModoMascara modoMascara = ModoMascara.Ondas;
+    public Color colorMascara = Color.white;
+    [Tooltip("Color entre ondas o en el punto mas bajo del pulso")]
+    public Color colorBaseMascara = new Color(0.08f, 0.08f, 0.1f, 1f);
+    [Range(0f, 1f)] public float intensidadMascara = 0.8f;
+    [Tooltip("Cantidad de ondas visibles desde el centro hasta el borde")]
+    public float frecuenciaOndas = 3f;
+    [Tooltip("Ondas por segundo en el modo Ondas, o pulsos por segundo en el modo Pulso")]
+    public float velocidadMascara = 0.5f;
+    [Tooltip("Que tan finas son las ondas (mas alto = lineas mas delgadas)")]
+    public float nitidezOndas = 3f;
+
     [Header("Pistas")]
     [Tooltip("Antes de colocar cada foto, su cuadro muestra la pista atenuada para saber donde va")]
     public bool mostrarPistas = true;
@@ -84,6 +100,11 @@ public class MappingExperiencia : MonoBehaviour
     readonly Dictionary<string, RenderTexture> texturasVideo = new Dictionary<string, RenderTexture>();
 
     Texture2D vacio;
+    Texture2D negro;
+    Texture2D texturaMascara;
+    Color32[] pixelesMascara;
+    ModoMascara ultimoModo;
+    const int ResolucionMascara = 96;
     bool calibrando = true;
     bool listo = false;
     bool experienciaIniciada = false;
@@ -103,6 +124,17 @@ public class MappingExperiencia : MonoBehaviour
         vacio = new Texture2D(1, 1, TextureFormat.RGBA32, false);
         vacio.SetPixel(0, 0, Color.clear);
         vacio.Apply();
+
+        negro = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        negro.SetPixel(0, 0, Color.black);
+        negro.Apply();
+
+        texturaMascara = new Texture2D(ResolucionMascara, ResolucionMascara, TextureFormat.RGBA32, false);
+        texturaMascara.wrapMode = TextureWrapMode.Clamp;
+        texturaMascara.filterMode = FilterMode.Bilinear;
+        pixelesMascara = new Color32[ResolucionMascara * ResolucionMascara];
+        ultimoModo = modoMascara;
+        ActualizarTexturaMascara();
 
         if (servidor != null)
         {
@@ -151,6 +183,7 @@ public class MappingExperiencia : MonoBehaviour
 
         yield return null;
 
+        OrdenarCapas();
         EstadoInicial();
         listo = true;
         Debug.Log("Mapping en calibracion. Ajusta las superficies, ENTER para guardar y " + teclaCalibracion + " para empezar.");
@@ -161,6 +194,21 @@ public class MappingExperiencia : MonoBehaviour
         if (!listo)
         {
             return;
+        }
+
+        if (modoMascara != ultimoModo)
+        {
+            ultimoModo = modoMascara;
+            AplicarMascaras();
+        }
+
+        if (!calibrando && (modoMascara == ModoMascara.Pulso || modoMascara == ModoMascara.Ondas))
+        {
+            ActualizarTexturaMascara();
+        }
+        else if (!calibrando && modoMascara == ModoMascara.Color && Application.isEditor)
+        {
+            ActualizarTexturaMascara();
         }
 
         if (Input.GetKeyDown(teclaCalibracion))
@@ -196,8 +244,99 @@ public class MappingExperiencia : MonoBehaviour
         }
     }
 
+    void OrdenarCapas()
+    {
+        Dictionary<string, int> prioridades = new Dictionary<string, int>();
+
+        foreach (ContenidoSuperficie contenido in fijas)
+        {
+            if (contenido != null && !string.IsNullOrWhiteSpace(contenido.nombreSuperficie))
+            {
+                prioridades[contenido.nombreSuperficie] = 0;
+            }
+        }
+
+        foreach (FotoMapping entrada in fotos)
+        {
+            if (entrada != null && !string.IsNullOrWhiteSpace(entrada.nombreSuperficie))
+            {
+                prioridades[entrada.nombreSuperficie] = 2;
+            }
+        }
+
+        foreach (ContenidoSuperficie contenido in contenidoFinal)
+        {
+            if (contenido != null && !string.IsNullOrWhiteSpace(contenido.nombreSuperficie))
+            {
+                prioridades[contenido.nombreSuperficie] = 3;
+            }
+        }
+
+        editor.OrdenarCapas(prioridades);
+    }
+
+    void AplicarMascaras()
+    {
+        ActualizarTexturaMascara();
+        editor.EstablecerContenidoMarcos(modoMascara == ModoMascara.Negro ? (Texture)negro : texturaMascara);
+    }
+
+    void ActualizarTexturaMascara()
+    {
+        if (texturaMascara == null || modoMascara == ModoMascara.Negro)
+        {
+            return;
+        }
+
+        Color baseColor = colorBaseMascara;
+        Color luz = colorMascara * intensidadMascara;
+        luz.a = 1f;
+        baseColor.a = 1f;
+        float tiempo = Time.time * velocidadMascara;
+
+        if (modoMascara == ModoMascara.Color || modoMascara == ModoMascara.Pulso)
+        {
+            Color plano = luz;
+
+            if (modoMascara == ModoMascara.Pulso)
+            {
+                float pulso = 0.5f + 0.5f * Mathf.Sin(tiempo * Mathf.PI * 2f);
+                plano = Color.Lerp(baseColor, luz, pulso);
+            }
+
+            Color32 plano32 = plano;
+
+            for (int i = 0; i < pixelesMascara.Length; i++)
+            {
+                pixelesMascara[i] = plano32;
+            }
+        }
+        else
+        {
+            float escala = 1f / (ResolucionMascara - 1);
+
+            for (int y = 0; y < ResolucionMascara; y++)
+            {
+                float dy = y * escala - 0.5f;
+
+                for (int x = 0; x < ResolucionMascara; x++)
+                {
+                    float dx = x * escala - 0.5f;
+                    float distancia = Mathf.Sqrt(dx * dx + dy * dy) * 2f;
+                    float onda = 0.5f + 0.5f * Mathf.Sin((distancia * frecuenciaOndas - tiempo) * Mathf.PI * 2f);
+                    onda = Mathf.Pow(onda, Mathf.Max(0.1f, nitidezOndas));
+                    pixelesMascara[y * ResolucionMascara + x] = Color.Lerp(baseColor, luz, onda);
+                }
+            }
+        }
+
+        texturaMascara.SetPixels32(pixelesMascara);
+        texturaMascara.Apply(false);
+    }
+
     void TerminarCalibracion()
     {
+        OrdenarCapas();
         calibrando = false;
         editor.EstablecerEdicion(false);
 
@@ -361,6 +500,7 @@ public class MappingExperiencia : MonoBehaviour
         }
 
         CrearFinalPantalla();
+        canvasFinal.SetActive(true);
         Texture textura = imagenFinalPantalla;
         float ancho = imagenFinalPantalla != null ? imagenFinalPantalla.width : 16f;
         float alto = imagenFinalPantalla != null ? imagenFinalPantalla.height : 9f;
@@ -393,8 +533,11 @@ public class MappingExperiencia : MonoBehaviour
 
             reproductorFinal.clip = videoFinalPantalla;
             reproductorFinal.targetTexture = texturaVideoFinal;
+            reproductorFinal.errorReceived -= ErrorVideoFinal;
+            reproductorFinal.errorReceived += ErrorVideoFinal;
             reproductorFinal.Play();
             textura = texturaVideoFinal;
+            Debug.Log("Mapping: video final " + videoFinalPantalla.name + " (" + (int)ancho + " x " + (int)alto + ").");
         }
 
         imagenFinal.texture = textura;
@@ -418,6 +561,11 @@ public class MappingExperiencia : MonoBehaviour
         }
 
         aparicionFinal = StartCoroutine(AparecerFinal());
+    }
+
+    void ErrorVideoFinal(VideoPlayer reproductor, string mensaje)
+    {
+        Debug.LogError("Mapping: el video final no se pudo reproducir: " + mensaje + ". Revisa que sea MP4 con codec H.264.");
     }
 
     IEnumerator AparecerFinal()
@@ -671,6 +819,8 @@ public class MappingExperiencia : MonoBehaviour
             Tenir(nombre, Color.white);
         }
 
+        AplicarMascaras();
+
         if (fijasAlAbrirCaja)
         {
             return;
@@ -841,6 +991,16 @@ public class MappingExperiencia : MonoBehaviour
         if (vacio != null)
         {
             Destroy(vacio);
+        }
+
+        if (negro != null)
+        {
+            Destroy(negro);
+        }
+
+        if (texturaMascara != null)
+        {
+            Destroy(texturaMascara);
         }
 
         if (texturaVideoFinal != null)

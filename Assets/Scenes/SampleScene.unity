@@ -874,42 +874,50 @@ MonoBehaviour:
     nombreSuperficie: Superficie_07
     foto: {fileID: 2800000, guid: 2a31c7f7e9289d544836b51fef1b9481, type: 3}
     fotoActualizada: {fileID: 2800000, guid: 3a808be6885edb44b8babd882e0f0d3d, type: 3}
-    videoActualizado: {fileID: 0}
+    videoActualizado: {fileID: 32900000, guid: f3ad8eb16ea4d1a4d9f9051a17e5cf2c, type: 3}
     pista: {fileID: 2800000, guid: 9d8f63be083e7ed49a527a5d36fa516d, type: 3}
   - nombre: Madre
     nombreSuperficie: Superficie_08
     foto: {fileID: 2800000, guid: 0a71f37d276403f438f26c66db0dad9b, type: 3}
     fotoActualizada: {fileID: 2800000, guid: d54f2d5804e863243988cc97269bc65e, type: 3}
-    videoActualizado: {fileID: 0}
+    videoActualizado: {fileID: 32900000, guid: ca5b86890a05f5c4b8e22f222c67c973, type: 3}
     pista: {fileID: 2800000, guid: 43ac7463e38eeac47a8080eccfa1b1d0, type: 3}
   - nombre: Teen
     nombreSuperficie: Superficie_09
     foto: {fileID: 2800000, guid: 30b7295dc2e59a045b6b73b3fa66277a, type: 3}
     fotoActualizada: {fileID: 2800000, guid: 0e8f408a3e89e304d9720139abb04d9b, type: 3}
-    videoActualizado: {fileID: 0}
+    videoActualizado: {fileID: 32900000, guid: 4ae164f4015db2d40972493015af34c7, type: 3}
     pista: {fileID: 2800000, guid: 07b189f07fa5d7d4c92acb70f05397ca, type: 3}
   - nombre: Polola
     nombreSuperficie: Superficie_10
     foto: {fileID: 2800000, guid: 0e554037a5ecabc4cab4715b75366fee, type: 3}
     fotoActualizada: {fileID: 2800000, guid: 5fbfe2a7667e31149a0459d82f257822, type: 3}
-    videoActualizado: {fileID: 0}
+    videoActualizado: {fileID: 32900000, guid: 7f3ab9ac182e7744495cf17f4b2453ac, type: 3}
     pista: {fileID: 2800000, guid: 6342db335e18e524abded227f02245ef, type: 3}
   - nombre: boda
     nombreSuperficie: Superficie_11
     foto: {fileID: 2800000, guid: 5e4b2142591cc104f8eef36cc309eced, type: 3}
     fotoActualizada: {fileID: 2800000, guid: 0d8454845c52b714b965786f19b26bb7, type: 3}
-    videoActualizado: {fileID: 0}
+    videoActualizado: {fileID: 32900000, guid: c9be66f164c185642bc6048f89ebbe2a, type: 3}
     pista: {fileID: 2800000, guid: 08d93fb975f1a974db8959784d8804d7, type: 3}
   - nombre: Viejitos
     nombreSuperficie: Superficie_12
     foto: {fileID: 2800000, guid: 215dc5c46f8489f4891417230d699cce, type: 3}
     fotoActualizada: {fileID: 2800000, guid: 91173ccbade4565459c37d4be55a7c06, type: 3}
-    videoActualizado: {fileID: 0}
+    videoActualizado: {fileID: 32900000, guid: e45da13a8a8df284fafba59500f21846, type: 3}
     pista: {fileID: 2800000, guid: af1d539e379de97429ca3493284166af, type: 3}
-  contenidoFinal:
-  - nombreSuperficie: CHINFINAL
-    imagen: {fileID: 2800000, guid: 7fbb650c0fb86b744ab94b7d6ec9d9ad, type: 3}
-    video: {fileID: 0}
+  contenidoFinal: []
+  imagenFinalPantalla: {fileID: 2800000, guid: 463c7079b0d45d040a714cc3685f2922, type: 3}
+  videoFinalPantalla: {fileID: 32900000, guid: 3fe5a419b16c1f848b866630eb07e44f, type: 3}
+  mantenerProporcionFinal: 1
+  segundosAparicionFinal: 40
+  modoMascara: 3
+  colorMascara: {r: 1, g: 0.90203065, b: 0.5801887, a: 1}
+  colorBaseMascara: {r: 0.8584906, g: 0.8584906, b: 0.8584906, a: 1}
+  intensidadMascara: 0.8
+  frecuenciaOndas: 3
+  velocidadMascara: 0.5
+  nitidezOndas: 3
   mostrarPistas: 1
   opacidadPista: 1
   fijasAlAbrirCaja: 0
@@ -917,7 +925,7 @@ MonoBehaviour:
   sonidoAparicion: {fileID: 0}
   colorError: {r: 1, g: 0.15, b: 0.15, a: 1}
   duracionError: 1
-  destellosError: 3
+  destellosError: 4
   teclaCalibracion: 284
   modoDebug: 0
   teclaDebugSiguiente: 286
@@ -1497,6 +1505,7 @@ MonoBehaviour:
   duracionErrorSegundos: 1
   teclaDebugPaso: 111
   teclaDebugError: 114
+  teclaDebugFinal: 290
 --- !u!4 &1640068815
 Transform:
   m_ObjectHideFlags: 0

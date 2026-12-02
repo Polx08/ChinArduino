@@ -83,6 +83,8 @@ public class ExperienciaController : MonoBehaviour
     public KeyCode teclaDebugPaso = KeyCode.O;
     [Tooltip("Simula un error")]
     public KeyCode teclaDebugError = KeyCode.R;
+    [Tooltip("Salta directo al final, completando todas las fotos")]
+    public KeyCode teclaDebugFinal = KeyCode.F9;
 
     Estado estado = Estado.EsperandoCaja;
     bool reproduciendo = false;
@@ -227,8 +229,50 @@ public class ExperienciaController : MonoBehaviour
         serial.EnviarComando("LED:OFF");
     }
 
+    void SaltarAlFinal()
+    {
+        if (estado == Estado.Final || estado == Estado.Terminado)
+        {
+            Debug.Log("Debug: la experiencia ya esta en el final.");
+            return;
+        }
+
+        Debug.Log("Debug: saltando al final.");
+        StopAllCoroutines();
+        cola.Clear();
+        reproduciendo = false;
+
+        if (audioSource != null)
+        {
+            audioSource.Stop();
+        }
+
+        if (ambienteSource != null)
+        {
+            ambienteSource.Stop();
+        }
+
+        for (int i = 0; i < fotos.Count; i++)
+        {
+            fotos[i].colocada = true;
+            fotos[i].completa = true;
+            alCompletarFoto?.Invoke(i);
+        }
+
+        estado = Estado.Final;
+        Enviar("FASE_FIN:1");
+        cola.Enqueue(SecuenciaFinal());
+        StartCoroutine(ProcesarCola());
+    }
+
     void Update()
     {
+        if (Input.GetKeyDown(teclaDebugFinal))
+        {
+            SaltarAlFinal();
+            return;
+        }
+
         if (estado != Estado.Jugando)
         {
             if (Input.GetKeyDown(teclaDebugPaso) || Input.GetKeyDown(teclaDebugError))
