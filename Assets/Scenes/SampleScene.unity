@@ -852,13 +852,13 @@ MonoBehaviour:
   servidor: {fileID: 496715389}
   fijas:
   - nombreSuperficie: Superficie_01
-    imagen: {fileID: 2800000, guid: b4095bb1b411f1747b8c0a773e10a123, type: 3}
+    imagen: {fileID: 2800000, guid: 5fbfe2a7667e31149a0459d82f257822, type: 3}
     video: {fileID: 0}
   - nombreSuperficie: Superficie_02
-    imagen: {fileID: 2800000, guid: ec25f28ab39d16d44897f478adf5a7f6, type: 3}
+    imagen: {fileID: 2800000, guid: 5bbc77a8a6f14284280b21b72f45df60, type: 3}
     video: {fileID: 0}
   - nombreSuperficie: Superficie_03
-    imagen: {fileID: 2800000, guid: acd631bcfe4977047bc8f4d65d4759e4, type: 3}
+    imagen: {fileID: 2800000, guid: 19c08fc8cf2cbb94db917ba03aa42b9d, type: 3}
     video: {fileID: 0}
   - nombreSuperficie: Superficie_04
     imagen: {fileID: 2800000, guid: 24ad5984598874549988b98f7db69e75, type: 3}
@@ -890,10 +890,10 @@ MonoBehaviour:
     pista: {fileID: 2800000, guid: 07b189f07fa5d7d4c92acb70f05397ca, type: 3}
   - nombre: Polola
     nombreSuperficie: Superficie_10
-    foto: {fileID: 2800000, guid: 0e554037a5ecabc4cab4715b75366fee, type: 3}
-    fotoActualizada: {fileID: 2800000, guid: 5fbfe2a7667e31149a0459d82f257822, type: 3}
-    videoActualizado: {fileID: 32900000, guid: 7f3ab9ac182e7744495cf17f4b2453ac, type: 3}
-    pista: {fileID: 2800000, guid: 6342db335e18e524abded227f02245ef, type: 3}
+    foto: {fileID: 2800000, guid: 724a15fd7784f044ab62927fdcff264d, type: 3}
+    fotoActualizada: {fileID: 2800000, guid: cb0e61c8d69d31f4dab01fc5b5c17d9b, type: 3}
+    videoActualizado: {fileID: 32900000, guid: 78a74933824ceba4a8ba2a80a23cab69, type: 3}
+    pista: {fileID: 2800000, guid: 536df5b0d8cde3b4cae690343a8f2e65, type: 3}
   - nombre: boda
     nombreSuperficie: Superficie_11
     foto: {fileID: 2800000, guid: 5e4b2142591cc104f8eef36cc309eced, type: 3}
